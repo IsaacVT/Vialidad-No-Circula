@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-MX">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -7,1309 +7,590 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Hoy No Circula" />
-  <title>Alerta Hoy No Circula (CDMX y Edomex)</title>
-
-  <!-- Tailwind CSS -->
+  <title>Alerta Hoy No Circula • CDMX y Edomex</title>
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind Config for Custom Fonts & Dark Mode -->
-  <script>
-    tailwind.config = {
-      darkMode: 'media',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-        },
-      },
-    };
-  </script>
-
   <style>
-    /* Custom scrollbar & smooth transitions */
     body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       -webkit-tap-highlight-color: transparent;
-    }
-
-    @keyframes slideDownPush {
-      0% {
-        transform: translate(-50%, -120%);
-        opacity: 0;
-      }
-      100% {
-        transform: translate(-50%, 0);
-        opacity: 1;
-      }
-    }
-
-    .push-banner-enter {
-      animation: slideDownPush 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
 </head>
-<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col items-center justify-start sm:py-6 transition-colors duration-200">
-
-  <!-- Simulated Realistic Mobile Push Notification Banner (Fallback & Visual Feedback) -->
-  <div id="simulatedPushBanner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-[440px] bg-slate-900/95 dark:bg-slate-800/95 backdrop-blur-md text-white p-3.5 rounded-2xl shadow-2xl border border-slate-700/80 cursor-pointer" onclick="UIController.hideSimulatedPush()">
-    <div class="flex items-start gap-3">
-      <div id="pushBannerIcon" class="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center shrink-0 text-slate-950 font-bold shadow-inner">
-        <!-- SVG Bell -->
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
-        </svg>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex justify-center px-4 py-6">
+  <main class="w-full max-w-[480px] space-y-4">
+    <!-- Encabezado -->
+    <header class="flex items-center justify-between">
+      <div>
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">CDMX y 18 Municipios Edomex</span>
+        <h1 class="text-xl font-bold tracking-tight text-white">Alerta Hoy No Circula</h1>
       </div>
-      <div class="flex-1 min-w-0">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Alerta Hoy No Circula • Ahora</span>
-          <span class="text-[11px] text-slate-400">Cerrar</span>
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-900 border border-slate-800 px-3 py-1 text-xs text-slate-300">
+        <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+        100% Privado
+      </span>
+    </header>
+
+    <!-- Formulario de vehículo -->
+    <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3 shadow-lg">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="plateInput" class="block text-xs font-medium text-slate-400 mb-1">Placa del vehículo</label>
+          <input
+            id="plateInput"
+            type="text"
+            maxlength="10"
+            placeholder="Ej. MVE-267-A"
+            autocomplete="off"
+            autocapitalize="characters"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-base font-bold uppercase tracking-wider text-white placeholder-slate-600 focus:border-emerald-400 focus:outline-none"
+          />
         </div>
-        <p id="pushBannerTitle" class="text-sm font-bold text-white leading-snug mt-0.5">Aviso de Circulación</p>
-        <p id="pushBannerBody" class="text-xs text-slate-300 leading-relaxed mt-0.5">Detalle de la notificación.</p>
+        <div>
+          <label for="hologramSelect" class="block text-xs font-medium text-slate-400 mb-1">Holograma</label>
+          <select
+            id="hologramSelect"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-base font-semibold text-white focus:border-emerald-400 focus:outline-none"
+          >
+            <option value="0/00">0 / 00</option>
+            <option value="1">Holograma 1</option>
+            <option value="2">Holograma 2</option>
+            <option value="exento">Exento (EV / Híbrido)</option>
+          </select>
+        </div>
       </div>
-    </div>
-  </div>
 
-  <!-- Main Mobile-First Container (Max 480px centered) -->
-  <main class="w-full max-w-[480px] bg-white dark:bg-slate-900 sm:rounded-3xl sm:shadow-xl sm:border sm:border-slate-200/80 dark:sm:border-slate-800 min-h-screen sm:min-h-0 flex flex-col overflow-hidden">
+      <button
+        id="saveBtn"
+        type="button"
+        class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] transition py-2.5 text-sm font-semibold text-white shadow"
+      >
+        ✓ Guardar en mi dispositivo
+      </button>
+    </section>
 
-    <!-- Header -->
-    <header class="px-5 pt-6 pb-4 bg-slate-900 dark:bg-slate-950 text-white">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-            </svg>
-          </div>
+    <!-- Tarjeta principal: Dictamen de HOY -->
+    <section id="statusCard" class="rounded-2xl border p-4 space-y-3 transition-colors bg-slate-900 border-slate-800">
+      <div class="flex items-start gap-3">
+        <div id="statusIcon" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold bg-slate-800 text-slate-200">
+          •
+        </div>
+        <div class="min-w-0 flex-1">
+          <p id="statusEyebrow" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">ESTADO PARA HOY</p>
+          <h2 id="statusTitle" class="text-xl font-extrabold tracking-tight text-white">Ingresa tu placa</h2>
+          <p id="statusReason" class="text-sm text-slate-300 mt-0.5">Tus datos nunca salen de este teléfono.</p>
+        </div>
+      </div>
+
+      <!-- Aviso preventivo para MAÑANA (solo aparece si CAMe ya publicó restricción para mañana) -->
+      <div id="tomorrowBanner" class="hidden rounded-xl border px-3.5 py-2.5 text-xs space-y-1">
+        <p id="tomorrowTitle" class="font-bold uppercase tracking-wide"></p>
+        <p id="tomorrowReason" class="leading-relaxed"></p>
+      </div>
+
+      <!-- Ficha de engomado -->
+      <div class="flex items-center justify-between rounded-xl bg-slate-950/70 border border-slate-800/80 px-3.5 py-2.5">
+        <div class="flex items-center gap-3">
+          <span id="stickerSwatch" class="h-8 w-8 rounded-lg bg-slate-700 shrink-0"></span>
           <div>
-            <h1 class="text-base font-extrabold tracking-tight leading-tight">Alerta Hoy No Circula</h1>
-            <p class="text-xs text-slate-400 font-medium">CDMX y 18 municipios del Edomex</p>
+            <p class="text-[11px] text-slate-400">Engomado correspondiente</p>
+            <p id="stickerLabel" class="text-sm font-bold text-white">—</p>
           </div>
         </div>
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Local & Privado
+        <div class="text-right">
+          <p class="text-[11px] text-slate-400">Placa / Hol.</p>
+          <p id="plateSummary" class="text-sm font-bold text-white">—</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Monitor CAMe y Alertas -->
+    <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">Monitor CAMe y Alertas</h3>
+          <p class="text-xs text-slate-400">Consulta anónima de contingencias</p>
+        </div>
+        <span id="cameBadge" class="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-800/60 px-3 py-1 text-xs font-medium text-emerald-300">
+          <span id="cameDot" class="h-2 w-2 rounded-full bg-emerald-400"></span>
+          <span id="cameBadgeText">Conectando...</span>
         </span>
       </div>
 
-      <!-- Current Date Bar -->
-      <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-300">
-        <span id="currentDateLabel" class="font-medium capitalize">Cargando fecha...</span>
-        <span class="text-slate-400">Horario: 05:00 - 22:00 h</span>
+      <div class="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-1.5">
+        <p class="text-[11px] font-medium text-slate-400">Estado Oficial Valle de México</p>
+        <p id="cameMessage" class="text-sm font-semibold text-slate-100">Verificando comunicados oficiales...</p>
+        <p id="cameMeta" class="text-[11px] text-slate-400">Fuente: CAMe (gob.mx/comisionambiental)</p>
       </div>
-    </header>
 
-    <!-- Content Body -->
-    <div class="p-5 space-y-5 flex-1">
-
-      <!-- Contingency Alert Banner (Dynamic when CAMe reports active contingency) -->
-      <section id="contingencyBanner" class="hidden rounded-2xl p-4 bg-rose-600 text-white shadow-lg border border-rose-500 transition-all">
-        <div class="flex items-start gap-3">
-          <div class="p-2 rounded-xl bg-white/20 shrink-0 mt-0.5">
-            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-            </svg>
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center justify-between gap-2">
-              <span id="contingencyPhaseBadge" class="text-[11px] font-extrabold uppercase tracking-wider bg-black/25 px-2 py-0.5 rounded-md">Contingencia Ambiental Fase 1</span>
-            </div>
-            <h2 id="contingencyHeadline" class="text-sm font-bold mt-1.5">Doble Hoy No Circula Activado (CAMe)</h2>
-            <p id="contingencyOfficialMsg" class="text-xs text-rose-100 mt-1 leading-relaxed"></p>
-            <p id="contingencyPersonalImpact" class="text-xs font-semibold bg-black/20 rounded-xl p-2.5 mt-2 leading-relaxed text-white"></p>
-          </div>
-        </div>
-      </section>
-
-      <!-- 1. Vehicle Configuration Card -->
-      <section aria-labelledby="config-heading" class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/90 dark:border-slate-800 p-4 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 id="config-heading" class="text-sm font-bold text-slate-800 dark:text-slate-100">Tu Vehículo</h2>
-          <span id="savedBadge" class="hidden text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80 px-2.5 py-0.5 rounded-full">
-            Guardado en teléfono
-          </span>
-        </div>
-
-        <form id="vehicleForm" class="space-y-3.5" novalidate>
-          <!-- License Plate Input -->
-          <div>
-            <label for="plateInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-              Número de Placa (CDMX, Edomex o Foránea)
-            </label>
-            <div class="relative">
-              <input
-                type="text"
-                id="plateInput"
-                maxlength="12"
-                autocomplete="off"
-                autocapitalize="characters"
-                spellcheck="false"
-                placeholder="Ej. ABC-123-A o 123-XYZ"
-                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-3 text-base font-bold tracking-wider uppercase text-slate-900 dark:text-white placeholder:text-slate-400 placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-emerald-500 transition"
-              />
-              <!-- Detected Last Digit Pill -->
-              <div id="detectedDigitWrapper" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg">
-                <span class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Terminación:</span>
-                <span id="detectedDigitValue" class="text-sm font-extrabold text-slate-900 dark:text-white">-</span>
-              </div>
-            </div>
-            <p id="plateHelperText" class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-              Detectamos automáticamente el último dígito numérico (ignorando letras finales).
-            </p>
-          </div>
-
-          <!-- Hologram Selector -->
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label for="hologramSelect" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Holograma de Verificación
-              </label>
-              <span class="text-[11px] text-slate-400">Opcional</span>
-            </div>
-            <select
-              id="hologramSelect"
-              class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-emerald-500 transition"
-            >
-              <option value="0" selected>Holograma 0 / 00 (Circula diario y sábados)</option>
-              <option value="1">Holograma 1 (Descansa 2 sábados al mes)</option>
-              <option value="2">Holograma 2 (Descansa todos los sábados)</option>
-              <option value="EXENTO">Exento / Eléctrico / Híbrido</option>
-            </select>
-            <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-              ¿Por qué importa? Define si descansas los sábados y si te afecta el Doble Hoy No Circula en contingencia.
-            </p>
-          </div>
-
-          <!-- Save Button -->
-          <button
-            type="submit"
-            class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-            </svg>
-            Guardar en mi dispositivo
-          </button>
-        </form>
-      </section>
-
-      <!-- 2. Circulation Status Panel -->
-      <section id="statusSection" aria-labelledby="status-heading" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-        <!-- Empty State (Shown before entering a valid plate) -->
-        <div id="statusEmptyState" class="p-6 text-center space-y-2">
-          <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 mx-auto flex items-center justify-center text-slate-400">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
-            </svg>
-          </div>
-          <h3 id="status-heading" class="text-sm font-bold text-slate-800 dark:text-slate-100">Consulta tu calendario al instante</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
-            Ingresa tu placa arriba para calcular tu color de engomado, día de descanso semanal y restricciones sabatinas.
-          </p>
-        </div>
-
-        <!-- Active Status Content -->
-        <div id="statusActiveContent" class="hidden">
-          <!-- Today's Verdict Header -->
-          <div id="todayVerdictBanner" class="p-4 bg-emerald-50 dark:bg-emerald-950/50 border-b border-emerald-200/70 dark:border-emerald-900/60 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <div id="todayVerdictIcon" class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                </svg>
-              </div>
-              <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400" id="todayVerdictLabel">Estado para hoy</span>
-                <h3 id="todayVerdictTitle" class="text-base font-extrabold text-slate-900 dark:text-white leading-tight">HOY SÍ CIRCULAS</h3>
-                <p id="todayVerdictReason" class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">Sin restricciones aplicables hoy.</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Engomado & Schedule Details -->
-          <div class="p-4 space-y-3.5">
-            <!-- Engomado Badge Row -->
-            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
-              <div class="flex items-center gap-3">
-                <span id="engomadoColorDot" class="w-8 h-8 rounded-xl shadow-inner border border-black/10 shrink-0 bg-yellow-400"></span>
-                <div>
-                  <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">Engomado correspondiente</span>
-                  <span id="engomadoNameText" class="text-sm font-extrabold text-slate-900 dark:text-white">Amarillo (5 y 6)</span>
-                </div>
-              </div>
-              <div class="text-right">
-                <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">Placa / Hol.</span>
-                <span id="plateSummaryText" class="text-xs font-bold text-slate-800 dark:text-slate-200">ABC-123 • Hol. 0</span>
-              </div>
-            </div>
-
-      <!-- 3. Real-Time CAMe Monitoring & Push Notifications -->
-      <section aria-labelledby="alerts-heading" class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5">
-        <div class="flex items-center justify-between gap-2">
-          <h2 id="alerts-heading" class="text-sm font-bold text-slate-800 dark:text-slate-100">Monitor CAMe y Alertas</h2>
-          <span id="cameConnectionBadge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-            <span id="cameConnectionDot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-            <span id="cameConnectionLabel">Verificando...</span>
-          </span>
-        </div>
-
-        <!-- CAMe Status Box -->
-        <div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 p-3 space-y-2">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">Estado Oficial Valle de México</span>
-              <p id="cameStatusSummary" class="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5">
-                Consultando estado de calidad del aire...
-              </p>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
-            <span id="cameLastCheckedText">Última verificación: --:--</span>
-            <span id="cameSourceText">Fuente: CAMe / CDMX</span>
-          </div>
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="space-y-2.5">
-          <!-- Manual Refresh CAMe Button -->
-          <button
-            type="button"
-            id="refreshCameBtn"
-            class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] dark:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-800 dark:border-slate-700 font-bold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-          >
-            <svg id="refreshCameSpinner" class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-            </svg>
-            <span id="refreshCameBtnText">Consultar CAMe ahora</span>
-          </button>
-
-          <!-- Native Push Notifications Permission Button -->
-          <button
-            type="button"
-            id="enableNotificationsBtn"
-            class="w-full py-2.5 px-4 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 font-semibold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
-            </svg>
-            <span id="enableNotificationsBtnText">Activar Notificaciones Push</span>
-          </button>
-        </div>
-
-        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-          <span id="notifHelperExplanation" class="leading-relaxed">Permiso de notificaciones: sin activar.</span>
-          <span id="notifStatusBadge" class="shrink-0 font-semibold px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-            Pendiente
-          </span>
-        </div>
-      </section>
-
-      <!-- 4. Quick PWA Installation Accordion (iOS & Android) -->
-      <section class="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
+      <div class="grid grid-cols-1 gap-2">
         <button
+          id="refreshCameBtn"
           type="button"
-          id="installAccordionToggle"
-          aria-expanded="false"
-          class="w-full px-4 py-3.5 flex items-center justify-between text-left bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition cursor-pointer"
+          class="w-full rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] transition py-2.5 text-sm font-semibold text-white"
         >
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
-              </svg>
-            </div>
-            <div>
-              <span class="text-xs font-bold text-slate-900 dark:text-white block">Instalar en mi celular como App</span>
-              <span class="text-[11px] text-slate-500 dark:text-slate-400">Acceso directo en iPhone (iOS) y Android</span>
-            </div>
-          </div>
-          <svg id="installAccordionChevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-          </svg>
+          ↻ Consultar CAMe ahora
         </button>
-
-        <div id="installAccordionContent" class="hidden p-4 border-t border-slate-200 dark:border-slate-800 space-y-4 text-xs">
-          <!-- iOS Guide -->
-          <div class="space-y-1.5">
-            <div class="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
-              <span>🍎 iPhone / iPad (Safari)</span>
-            </div>
-            <ol class="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-300 leading-relaxed">
-              <li>Abre esta página en <strong>Safari</strong>.</li>
-              <li>Toca el botón <strong>Compartir</strong> (cuadro con flecha hacia arriba en la barra inferior).</li>
-              <li>Desliza hacia abajo y selecciona <strong>"Agregar a inicio"</strong>.</li>
-              <li>Confirma tocando <strong>"Agregar"</strong> arriba a la derecha.</li>
-            </ol>
-            <p class="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-900/60 text-[11px] text-amber-800 dark:text-amber-300">
-              <strong>Nota importante en iOS:</strong> Apple requiere que primero agregues la app a tu pantalla de inicio y la abras desde ese ícono para poder activar las notificaciones.
-            </p>
-          </div>
-
-          <hr class="border-slate-200 dark:border-slate-800" />
-
-          <!-- Android Guide -->
-          <div class="space-y-1.5">
-            <div class="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
-              <span>🤖 Android (Google Chrome)</span>
-            </div>
-            <ol class="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-300 leading-relaxed">
-              <li>Abre esta página en <strong>Chrome</strong>.</li>
-              <li>Toca el menú de <strong>tres puntos (⋮)</strong> en la esquina superior derecha.</li>
-              <li>Selecciona <strong>"Instalar aplicación"</strong> o <strong>"Agregar a la pantalla principal"</strong>.</li>
-              <li>Sigue la confirmación para crear el acceso directo.</li>
-            </ol>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. Privacy Seal & Local Data Wipe -->
-      <footer class="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60 p-4 space-y-3">
-        <div class="flex items-start gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-            </svg>
-          </div>
-          <div>
-            <h3 class="text-xs font-extrabold text-emerald-950 dark:text-emerald-300">100% Privado • Sin servidores de rastreo</h3>
-            <p class="text-[11px] text-emerald-900/80 dark:text-emerald-200/80 mt-0.5 leading-relaxed">
-              Tu placa y holograma se guardan exclusivamente en la memoria local de este dispositivo. Nunca se envían a internet ni se comparten con terceros.
-            </p>
-          </div>
-        </div>
-
         <button
+          id="notifyBtn"
           type="button"
-          id="clearDataBtn"
-          class="w-full py-2 px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/70 font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+          class="w-full rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 active:scale-[0.99] transition py-2.5 text-sm font-semibold text-slate-200"
         >
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-          </svg>
-          Borrar mis datos locales
+          🔔 Activar notificaciones en este dispositivo
         </button>
-      </footer>
-    </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-1 text-xs text-slate-400">
+        <span>Guardado solo localmente en tu navegador.</span>
+        <button id="clearDataBtn" type="button" class="text-rose-400 hover:underline font-medium">
+          Borrar datos
+        </button>
+      </div>
+    </section>
+
+    <!-- Guía rápida PWA -->
+    <details class="rounded-2xl bg-slate-900/70 border border-slate-800 p-4 text-xs text-slate-300">
+      <summary class="cursor-pointer font-semibold text-sm text-white">
+        📲 Instalar en mi celular como App
+      </summary>
+      <div class="mt-3 space-y-2 text-slate-400 leading-relaxed">
+        <p><strong class="text-slate-200">iPhone (Safari):</strong> Toca el botón <em>Compartir</em> (cuadro con flecha hacia arriba) y selecciona <em>Agregar a pantalla de inicio</em>.</p>
+        <p><strong class="text-slate-200">Android (Chrome):</strong> Toca el menú de tres puntos (⋮) y selecciona <em>Instalar aplicación</em> o <em>Agregar a pantalla principal</em>.</p>
+      </div>
+    </details>
   </main>
 
-  <!-- Modular JavaScript Architecture -->
   <script>
-    /**
-     * =========================================================================
-     * MODULE 1: PWAManager (Inline Web App Manifest)
-     * Enables "Add to Home Screen" standalone experience in a single file.
-     * =========================================================================
-     */
-    const PWAManager = (() => {
-      function initManifest() {
-        try {
-          const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0f172a"/><circle cx="256" cy="256" r="150" fill="none" stroke="#10b981" stroke-width="36"/><path d="M195 260l42 42 86-92" fill="none" stroke="#10b981" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-          const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+    const STORAGE_KEY = 'hnc_private_vehicle_v2';
+    const NOTIFIED_EVENT_KEY = 'hnc_last_notified_event';
 
-          const manifest = {
-            name: 'Alerta Hoy No Circula (CDMX y Edomex)',
-            short_name: 'Hoy No Circula',
-            description: 'Consulta privada y alertas automáticas del programa Hoy No Circula y Contingencia Ambiental en CDMX y Edomex.',
-            start_url: './',
-            display: 'standalone',
-            background_color: '#0f172a',
-            theme_color: '#0f172a',
-            orientation: 'portrait',
-            icons: [
-              { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
-              { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
-            ]
+    const STICKER_BY_DIGIT = {
+      5: { name: 'Amarillo (5 y 6)', color: 'bg-amber-400' },
+      6: { name: 'Amarillo (5 y 6)', color: 'bg-amber-400' },
+      7: { name: 'Rosa (7 y 8)', color: 'bg-pink-400' },
+      8: { name: 'Rosa (7 y 8)', color: 'bg-pink-400' },
+      3: { name: 'Rojo (3 y 4)', color: 'bg-red-500' },
+      4: { name: 'Rojo (3 y 4)', color: 'bg-red-500' },
+      1: { name: 'Verde (1 y 2)', color: 'bg-emerald-500' },
+      2: { name: 'Verde (1 y 2)', color: 'bg-emerald-500' },
+      9: { name: 'Azul (9 y 0)', color: 'bg-sky-500' },
+      0: { name: 'Azul (9 y 0)', color: 'bg-sky-500' },
+    };
+
+    const ORDINARY_BY_DOW = {
+      1: [5, 6],
+      2: [7, 8],
+      3: [3, 4],
+      4: [1, 2],
+      5: [9, 0],
+    };
+
+    const state = {
+      plate: '',
+      hologram: '0/00',
+      came: {
+        ok: false,
+        contingenciaActiva: false,
+        fase: 'Normal',
+        hoyIso: '',
+        mananaIso: '',
+        restriccionesPorFecha: {},
+        mensaje: 'Operación ordinaria del programa Hoy No Circula.',
+        verificadoEn: null,
+      },
+    };
+
+    function getCdmxIsoDate(offsetDays = 0) {
+      const target = new Date(Date.now() + offsetDays * 86400000);
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Mexico_City',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(target);
+    }
+
+    function getDowFromIso(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).getUTCDay();
+    }
+
+    function getDayOfMonthFromIso(iso) {
+      return Number(iso.split('-')[2]);
+    }
+
+    function extractLastDigit(plate) {
+      const clean = String(plate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const digits = clean.match(/\d/g);
+      return digits ? Number(digits[digits.length - 1]) : null;
+    }
+
+    function normalizeCameResponse(raw) {
+      const safe = raw && typeof raw === 'object' ? raw : {};
+      const byDate = {};
+
+      if (safe.restriccionesPorFecha && typeof safe.restriccionesPorFecha === 'object') {
+        for (const [iso, rule] of Object.entries(safe.restriccionesPorFecha)) {
+          if (!rule || typeof rule !== 'object') continue;
+          byDate[iso] = {
+            activa: Boolean(rule.activa),
+            fase: rule.fase || 'Fase I (Doble Hoy No Circula)',
+            hologramas0y00: Array.isArray(rule.hologramas0y00)
+              ? rule.hologramas0y00.map(Number).filter((n) => !Number.isNaN(n))
+              : [],
+            holograma1: Array.isArray(rule.holograma1)
+              ? rule.holograma1.map(Number).filter((n) => !Number.isNaN(n))
+              : [],
           };
-
-          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-          const manifestURL = URL.createObjectURL(blob);
-          const link = document.createElement('link');
-          link.rel = 'manifest';
-          link.href = manifestURL;
-          document.head.appendChild(link);
-        } catch (err) {
-          console.warn('Manifest injection skipped:', err);
-        }
-      }
-
-      return { initManifest };
-    })();
-
-    /**
-     * =========================================================================
-     * MODULE 2: StorageService
-     * Handles strictly local persistence in localStorage (vehicle & deduplication
-     * keys) without transmitting user data over the network.
-     * =========================================================================
-     */
-    const StorageService = (() => {
-      const VEHICLE_KEY = 'hnc_cdmx_edomex_vehicle_v1';
-      const NOTIFIED_EVENT_KEY = 'hnc_came_notified_event_v1';
-
-      function saveVehicle(data) {
-        try {
-          const payload = {
-            plate: String(data.plate || '').trim().toUpperCase(),
-            hologram: String(data.hologram || '0'),
-            updatedAt: new Date().toISOString()
-          };
-          localStorage.setItem(VEHICLE_KEY, JSON.stringify(payload));
-          return true;
-        } catch (e) {
-          console.error('Error guardando vehículo en localStorage:', e);
-          return false;
-        }
-      }
-
-      function getVehicle() {
-        try {
-          const raw = localStorage.getItem(VEHICLE_KEY);
-          return raw ? JSON.parse(raw) : null;
-        } catch (e) {
-          console.error('Error leyendo vehículo de localStorage:', e);
-          return null;
-        }
-      }
-
-      function clearAll() {
-        try {
-          localStorage.removeItem(VEHICLE_KEY);
-          localStorage.removeItem(NOTIFIED_EVENT_KEY);
-          return true;
-        } catch (e) {
-          console.error('Error borrando localStorage:', e);
-          return false;
-        }
-      }
-
-      function getLastNotifiedEventId() {
-        try {
-          return localStorage.getItem(NOTIFIED_EVENT_KEY) || '';
-        } catch (e) {
-          return '';
-        }
-      }
-
-      function setLastNotifiedEventId(eventId) {
-        try {
-          localStorage.setItem(NOTIFIED_EVENT_KEY, String(eventId || ''));
-        } catch (e) {
-          console.warn('No se pudo guardar el registro de notificación:', e);
         }
       }
 
       return {
-        saveVehicle,
-        getVehicle,
-        clearAll,
-        getLastNotifiedEventId,
-        setLastNotifiedEventId
+        ok: Boolean(safe.ok),
+        contingenciaActiva: Boolean(safe.contingenciaActiva),
+        fase: safe.fase || 'Normal',
+        hoyIso: safe.hoyIso || getCdmxIsoDate(0),
+        mananaIso: safe.mananaIso || getCdmxIsoDate(1),
+        restriccionesPorFecha: byDate,
+        mensaje:
+          safe.mensaje ||
+          'Operación ordinaria del programa Hoy No Circula en CDMX y 18 municipios del Edomex.',
+        verificadoEn: safe.verificadoEn || new Date().toISOString(),
       };
-    })();
+    }
 
-    /**
-     * =========================================================================
-     * MODULE 3: PlateParser
-     * Pure utility to parse Mexican license plates and extract last numeric digit.
-     * =========================================================================
-     */
-    const PlateParser = (() => {
-      function normalize(plateStr) {
-        if (!plateStr || typeof plateStr !== 'string') return '';
-        return plateStr.trim().toUpperCase();
+    function evaluateForDate(isoDate, lastDigit, hologram, contingencyRule) {
+      const dow = getDowFromIso(isoDate);
+      const hol = String(hologram || '').toLowerCase();
+
+      if (lastDigit === null) {
+        return { valid: false, canCirculate: true, reason: 'Ingresa una placa con al menos un dígito.' };
       }
 
-      function extractLastDigit(plateStr) {
-        const clean = normalize(plateStr);
-        if (!clean) return null;
-        const digitsOnly = clean.replace(/\D/g, '');
-        if (digitsOnly.length === 0) return null;
-        return parseInt(digitsOnly.charAt(digitsOnly.length - 1), 10);
+      if (hol === 'exento') {
+        return { valid: true, canCirculate: true, reason: 'Vehículo exento de restricciones.' };
       }
 
-      return { normalize, extractLastDigit };
-    })();
+      const ordinaryDigits = ORDINARY_BY_DOW[dow] || [];
+      const isOrdinaryWeekday = ordinaryDigits.includes(lastDigit);
 
-    /**
-     * =========================================================================
-     * MODULE 4: CirculationRulesEngine
-     * Evaluates ordinary Hoy No Circula rules (CDMX & 18 Edomex municipalities)
-     * plus real-time CAMe contingency restrictions locally on the device.
-     * =========================================================================
-     */
-    const CirculationRulesEngine = (() => {
-      const DIGIT_RULES = {
-        5: { colorName: 'Amarillo', digitsText: '5 y 6', hex: '#facc15', weekdayIndex: 1, weekdayName: 'Lunes' },
-        6: { colorName: 'Amarillo', digitsText: '5 y 6', hex: '#facc15', weekdayIndex: 1, weekdayName: 'Lunes' },
-        7: { colorName: 'Rosa',     digitsText: '7 y 8', hex: '#f472b6', weekdayIndex: 2, weekdayName: 'Martes' },
-        8: { colorName: 'Rosa',     digitsText: '7 y 8', hex: '#f472b6', weekdayIndex: 2, weekdayName: 'Martes' },
-        3: { colorName: 'Rojo',     digitsText: '3 y 4', hex: '#ef4444', weekdayIndex: 3, weekdayName: 'Miércoles' },
-        4: { colorName: 'Rojo',     digitsText: '3 y 4', hex: '#ef4444', weekdayIndex: 3, weekdayName: 'Miércoles' },
-        1: { colorName: 'Verde',    digitsText: '1 y 2', hex: '#22c55e', weekdayIndex: 4, weekdayName: 'Jueves' },
-        2: { colorName: 'Verde',    digitsText: '1 y 2', hex: '#22c55e', weekdayIndex: 4, weekdayName: 'Jueves' },
-        9: { colorName: 'Azul',     digitsText: '9 y 0', hex: '#3b82f6', weekdayIndex: 5, weekdayName: 'Viernes' },
-        0: { colorName: 'Azul',     digitsText: '9 y 0', hex: '#3b82f6', weekdayIndex: 5, weekdayName: 'Viernes' }
-      };
+      // 1. Reglas extraordinarias de Contingencia Ambiental para esa fecha
+      if (contingencyRule && contingencyRule.activa) {
+        if (['0', '00', '0/00'].includes(hol)) {
+          const restricted00 =
+            contingencyRule.hologramas0y00.length > 0
+              ? contingencyRule.hologramas0y00
+              : ordinaryDigits;
 
-      function getSaturdayOrdinalOfMonth(dateObj) {
-        return Math.ceil(dateObj.getDate() / 7);
+          if (restricted00.includes(lastDigit)) {
+            return {
+              valid: true,
+              canCirculate: false,
+              isContingency: true,
+              reason: `Contingencia ${contingencyRule.fase}: suspenden circulación holograma 0 y 00 con terminación ${restricted00.join(' u ')}.`,
+            };
+          }
+          return {
+            valid: true,
+            canCirculate: true,
+            isContingency: true,
+            reason: `Contingencia ${contingencyRule.fase} activa, pero tu terminación (${lastDigit}) sí circula.`,
+          };
+        }
+
+        if (hol === '2') {
+          return {
+            valid: true,
+            canCirculate: false,
+            isContingency: true,
+            reason: `Contingencia ${contingencyRule.fase}: holograma 2 suspende circulación de 5:00 a 22:00 h.`,
+          };
+        }
+
+        if (hol === '1') {
+          const restricted1 =
+            contingencyRule.holograma1.length > 0
+              ? contingencyRule.holograma1
+              : ordinaryDigits;
+          if (restricted1.includes(lastDigit) || dow === 6) {
+            return {
+              valid: true,
+              canCirculate: false,
+              isContingency: true,
+              reason: `Contingencia ${contingencyRule.fase}: suspenden circulación holograma 1 terminación ${restricted1.join(', ')}.`,
+            };
+          }
+          return {
+            valid: true,
+            canCirculate: true,
+            isContingency: true,
+            reason: `Contingencia ${contingencyRule.fase} activa, pero tu terminación (${lastDigit}) no tiene restricción.`,
+          };
+        }
       }
 
-      function evaluate({ plate, hologram, date = new Date(), cameData = null }) {
-        const lastDigit = PlateParser.extractLastDigit(plate);
-        if (lastDigit === null) return null;
+      // 2. Reglas ordinarias
+      if (['0', '00', '0/00'].includes(hol)) {
+        return { valid: true, canCirculate: true, reason: 'Sin restricciones aplicables (holograma 0/00).' };
+      }
 
-        const cleanPlate = PlateParser.normalize(plate);
-        const rule = DIGIT_RULES[lastDigit];
-        const dayOfWeek = date.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
-        const isOddDigit = lastDigit % 2 !== 0;
+      if (dow === 0) {
+        return { valid: true, canCirculate: true, reason: 'Los domingos no aplica el programa Hoy No Circula.' };
+      }
 
-        // 1. Ordinary Saturday text
-        let saturdayTitle = '';
-        let saturdaySub = '';
-        if (hologram === 'EXENTO' || hologram === '0') {
-          saturdayTitle = 'Circula todos los sábados';
-          saturdaySub = hologram === 'EXENTO' ? 'Vehículo Exento' : 'Holograma 0 / 00';
-        } else if (hologram === '1') {
-          saturdayTitle = isOddDigit ? '1er y 3er sábado del mes' : '2do y 4to sábado del mes';
-          saturdaySub = `Terminación ${isOddDigit ? 'impar' : 'par'} (5to sábado circula)`;
-        } else if (hologram === '2') {
-          saturdayTitle = 'Todos los sábados';
-          saturdaySub = 'Restricción total sabatina (Hol. 2)';
+      if (dow === 6) {
+        if (hol === '2') {
+          return { valid: true, canCirculate: false, reason: 'Holograma 2 descansa todos los sábados.' };
         }
-
-        // 2. Ordinary Weekday text
-        const weekdayTitle = `${rule.weekdayName} (5:00 a 22:00 h)`;
-        const weekdaySub = (hologram === '0' || hologram === 'EXENTO')
-          ? 'Exento en días ordinarios'
-          : `Descanso obligatorio cada ${rule.weekdayName.toLowerCase()}`;
-
-        // 3. Ordinary Today Evaluation
-        let restsTodayNormal = false;
-        let normalReason = '';
-
-        if (hologram === 'EXENTO' || hologram === '0') {
-          restsTodayNormal = false;
-          normalReason = hologram === 'EXENTO'
-            ? 'Vehículo exento del programa Hoy No Circula.'
-            : 'Holograma 0 / 00 circula diariamente en condiciones ordinarias.';
-        } else if (dayOfWeek === 0) {
-          restsTodayNormal = false;
-          normalReason = 'Los domingos el programa Hoy No Circula no aplica.';
-        } else if (dayOfWeek >= 1 && dayOfWeek <= 5) {
-          if (dayOfWeek === rule.weekdayIndex) {
-            restsTodayNormal = true;
-            normalReason = `Hoy es ${rule.weekdayName} y descansa engomado ${rule.colorName} (${rule.digitsText}).`;
-          } else {
-            restsTodayNormal = false;
-            normalReason = `Tu descanso semanal es el ${rule.weekdayName} (engomado ${rule.colorName}).`;
-          }
-        } else if (dayOfWeek === 6) {
-          const satOrdinal = getSaturdayOrdinalOfMonth(date);
-          if (hologram === '2') {
-            restsTodayNormal = true;
-            normalReason = 'Holograma 2 descansa todos los sábados de 5:00 a 22:00 h.';
-          } else if (hologram === '1') {
-            if (satOrdinal === 5) {
-              restsTodayNormal = false;
-              normalReason = 'Hoy es 5to sábado del mes; Holograma 1 sí circula.';
-            } else if (isOddDigit && (satOrdinal === 1 || satOrdinal === 3)) {
-              restsTodayNormal = true;
-              normalReason = `Hoy es ${satOrdinal}° sábado del mes y descansa terminación impar (${lastDigit}).`;
-            } else if (!isOddDigit && (satOrdinal === 2 || satOrdinal === 4)) {
-              restsTodayNormal = true;
-              normalReason = `Hoy es ${satOrdinal}° sábado del mes y descansa terminación par (${lastDigit}).`;
-            } else {
-              restsTodayNormal = false;
-              normalReason = `Hoy es ${satOrdinal}° sábado del mes; tu terminación (${lastDigit}) sí circula.`;
-            }
-          }
+        if (hol === '1') {
+          const weekOfMonth = Math.ceil(getDayOfMonthFromIso(isoDate) / 7);
+          const isOdd = lastDigit % 2 !== 0;
+          const rests =
+            (isOdd && (weekOfMonth === 1 || weekOfMonth === 3)) ||
+            (!isOdd && (weekOfMonth === 2 || weekOfMonth === 4));
+          return rests
+            ? { valid: true, canCirculate: false, reason: `Sábado #${weekOfMonth}: descansa holograma 1 terminación ${isOdd ? 'impar' : 'par'}.` }
+            : { valid: true, canCirculate: true, reason: `Este sábado sí circula tu holograma 1 terminación ${lastDigit}.` };
         }
+      }
 
-        // 4. Real CAMe Contingency Evaluation (using JSON payload from /api/came)
-        const isContingencyActive = Boolean(cameData && cameData.contingenciaActiva);
-        let restsTodayContingency = false;
-        let contingencyReason = '';
-
-        if (isContingencyActive) {
-          const extra = cameData.restriccionesExtra || {};
-          const restrictedHolograms = Array.isArray(extra.hologramas)
-            ? extra.hologramas.map((h) => String(h).trim().toUpperCase())
-            : [];
-          const restrictedTerminations = Array.isArray(extra.terminaciones)
-            ? extra.terminaciones.map((t) => String(t).trim())
-            : [];
-
-          const phaseLabel = cameData.fase || 'Contingencia Ambiental';
-          const matchesDayColor = (dayOfWeek >= 1 && dayOfWeek <= 5 && dayOfWeek === rule.weekdayIndex);
-          const matchesTermination = restrictedTerminations.includes(String(lastDigit));
-
-          if (hologram === 'EXENTO') {
-            restsTodayContingency = false;
-            contingencyReason = `${phaseLabel}: Vehículos Exentos / Eléctricos / Híbridos sí circulan.`;
-          } else if (hologram === '2') {
-            // Holograma 2 always stops in Phase 1/2 or if explicitly listed
-            restsTodayContingency = true;
-            contingencyReason = `${phaseLabel}: Todos los vehículos con Holograma 2 tienen restricción de 5:00 a 22:00 h.`;
-          } else if (hologram === '1') {
-            const hol1Explicit = restrictedHolograms.includes('1');
-            // In CAMe contingencies, Hol 1 stops if its termination is listed, if its engomado matches today, or by odd/even rule
-            if (matchesTermination || matchesDayColor || (hol1Explicit && restrictedTerminations.length === 0 && isOddDigit)) {
-              restsTodayContingency = true;
-              contingencyReason = `${phaseLabel}: Tu vehículo Holograma 1 (terminación ${lastDigit}) tiene restricción extraordinaria hoy.`;
-            } else {
-              restsTodayContingency = false;
-              contingencyReason = `${phaseLabel} activa: Tu Holograma 1 (terminación ${lastDigit}) no entra en el corte extraordinario de hoy.`;
-            }
-          } else if (hologram === '0') {
-            const hol0Explicit = restrictedHolograms.includes('0') || restrictedHolograms.includes('00');
-            if ((hol0Explicit && (matchesDayColor || matchesTermination)) || (!hol0Explicit && matchesDayColor)) {
-              restsTodayContingency = true;
-              contingencyReason = `¡Doble Hoy No Circula (${phaseLabel})! Hoy ${rule.weekdayName} descansan Holograma 0 y 00 con engomado ${rule.colorName} (${rule.digitsText}).`;
-            } else {
-              restsTodayContingency = false;
-              contingencyReason = `${phaseLabel} activa: Tu engomado ${rule.colorName} (${rule.digitsText}) con Holograma 0/00 sí circula hoy.`;
-            }
-          }
-        }
-
-        const finalNoCircula = isContingencyActive
-          ? (restsTodayNormal || restsTodayContingency)
-          : restsTodayNormal;
-
-        const finalReason = isContingencyActive
-          ? (restsTodayContingency ? contingencyReason : (restsTodayNormal ? normalReason : contingencyReason))
-          : normalReason;
-
+      if (isOrdinaryWeekday) {
         return {
-          plate: cleanPlate,
-          hologram,
-          lastDigit,
-          engomado: rule,
-          weekdayTitle,
-          weekdaySub,
-          saturdayTitle,
-          saturdaySub,
-          finalNoCircula,
-          finalReason,
-          isContingencyActive,
-          contingencyReason
+          valid: true,
+          canCirculate: false,
+          reason: `Descanso semanal ordinario para terminación ${lastDigit}.`,
         };
       }
 
-      return { evaluate };
-    })();
+      return { valid: true, canCirculate: true, reason: 'Sin restricciones aplicables.' };
+    }
 
-    /**
-     * =========================================================================
-     * MODULE 5: CameApiClient
-     * Strictly anonymous GET /api/came client with 8s timeout, auto-polling
-     * every 15 minutes, visibilitychange sync, and graceful offline/404 fallback.
-     * =========================================================================
-     */
-    const CameApiClient = (() => {
-      const ENDPOINT = '/api/came';
-      const TIMEOUT_MS = 8000;
-      const POLL_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
-      let pollTimerId = null;
+    function renderUI() {
+      const todayIso = getCdmxIsoDate(0);
+      const tomorrowIso = getCdmxIsoDate(1);
+      const lastDigit = extractLastDigit(state.plate);
 
-      async function fetchStatus() {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
+      const todayRule = state.came.restriccionesPorFecha[todayIso] || null;
+      const tomorrowRule = state.came.restriccionesPorFecha[tomorrowIso] || null;
 
-        try {
-          const response = await fetch(ENDPOINT, {
-            method: 'GET',
-            headers: { 'Accept': 'application/json' },
-            cache: 'no-store',
-            signal: controller.signal
-          });
+      const todayEval = evaluateForDate(todayIso, lastDigit, state.hologram, todayRule);
 
-          clearTimeout(timeoutId);
+      // Ficha de engomado
+      const stickerSwatch = document.getElementById('stickerSwatch');
+      const stickerLabel = document.getElementById('stickerLabel');
+      const plateSummary = document.getElementById('plateSummary');
 
-          if (!response.ok) {
-            return {
-              ok: false,
-              status: response.status,
-              errorType: response.status === 404 ? 'NOT_DEPLOYED' : 'HTTP_ERROR',
-              data: null,
-              checkedAt: new Date()
-            };
-          }
-
-          const json = await response.json();
-
-          // Normalize contract fields safely
-          const normalized = {
-            contingenciaActiva: Boolean(json.contingenciaActiva),
-            fase: typeof json.fase === 'string' && json.fase.trim() ? json.fase.trim() : 'Sin contingencia',
-            mensaje: typeof json.mensaje === 'string' && json.mensaje.trim()
-              ? json.mensaje.trim()
-              : (json.contingenciaActiva
-                  ? 'Contingencia ambiental activa en la Zona Metropolitana del Valle de México.'
-                  : 'Operación ordinaria del programa Hoy No Circula.'),
-            restriccionesExtra: {
-              hologramas: Array.isArray(json.restriccionesExtra?.hologramas) ? json.restriccionesExtra.hologramas : [],
-              terminaciones: Array.isArray(json.restriccionesExtra?.terminaciones) ? json.restriccionesExtra.terminaciones : []
-            },
-            fuente: typeof json.fuente === 'string' && json.fuente.trim() ? json.fuente.trim() : 'CAMe / SEDEMA',
-            actualizado: typeof json.actualizado === 'string' ? json.actualizado : new Date().toISOString()
-          };
-
-          return {
-            ok: true,
-            status: response.status,
-            errorType: null,
-            data: normalized,
-            checkedAt: new Date()
-          };
-        } catch (err) {
-          clearTimeout(timeoutId);
-          return {
-            ok: false,
-            status: 0,
-            errorType: err.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_ERROR',
-            data: null,
-            checkedAt: new Date()
-          };
-        }
+      if (lastDigit !== null && STICKER_BY_DIGIT[lastDigit]) {
+        const st = STICKER_BY_DIGIT[lastDigit];
+        stickerSwatch.className = `h-8 w-8 rounded-lg shrink-0 ${st.color}`;
+        stickerLabel.textContent = st.name;
+        plateSummary.textContent = `${state.plate.toUpperCase()} • Hol. ${state.hologram}`;
+      } else {
+        stickerSwatch.className = 'h-8 w-8 rounded-lg bg-slate-700 shrink-0';
+        stickerLabel.textContent = '—';
+        plateSummary.textContent = '—';
       }
 
-      function startAutoPolling(onCheckCallback) {
-        if (pollTimerId) clearInterval(pollTimerId);
+      // Tarjeta principal de HOY
+      const card = document.getElementById('statusCard');
+      const icon = document.getElementById('statusIcon');
+      const eyebrow = document.getElementById('statusEyebrow');
+      const title = document.getElementById('statusTitle');
+      const reason = document.getElementById('statusReason');
 
-        // Periodic polling every 15 minutes
-        pollTimerId = setInterval(() => {
-          onCheckCallback('interval');
-        }, POLL_INTERVAL_MS);
-
-        // Re-check automatically when user returns to the app/tab
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') {
-            onCheckCallback('visibility');
-          }
-        });
+      if (!todayEval.valid) {
+        card.className = 'rounded-2xl border p-4 space-y-3 bg-slate-900 border-slate-800';
+        icon.className = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold bg-slate-800 text-slate-200';
+        icon.textContent = '•';
+        eyebrow.className = 'text-[11px] font-bold uppercase tracking-wider text-slate-400';
+        eyebrow.textContent = 'ESTADO PARA HOY';
+        title.textContent = 'Ingresa tu placa';
+        reason.textContent = todayEval.reason;
+      } else if (todayEval.canCirculate) {
+        card.className = 'rounded-2xl border p-4 space-y-3 bg-emerald-950/50 border-emerald-700/70';
+        icon.className = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold bg-emerald-500 text-slate-950';
+        icon.textContent = '✓';
+        eyebrow.className = 'text-[11px] font-bold uppercase tracking-wider text-emerald-400';
+        eyebrow.textContent = todayRule?.activa ? 'HOY • CONTINGENCIA ACTIVA' : 'ESTADO PARA HOY';
+        title.textContent = 'HOY SÍ CIRCULAS';
+        reason.textContent = todayEval.reason;
+      } else {
+        card.className = 'rounded-2xl border p-4 space-y-3 bg-rose-950/60 border-rose-700/80';
+        icon.className = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold bg-rose-500 text-white';
+        icon.textContent = '✕';
+        eyebrow.className = 'text-[11px] font-bold uppercase tracking-wider text-rose-300';
+        eyebrow.textContent = todayRule?.activa ? 'ALERTA • DOBLE HOY NO CIRCULA' : 'ESTADO PARA HOY';
+        title.textContent = 'HOY NO CIRCULAS';
+        reason.textContent = todayEval.reason;
       }
 
-      return { fetchStatus, startAutoPolling };
-    })();
+      // Banner preventivo de MAÑANA
+      const tomorrowBanner = document.getElementById('tomorrowBanner');
+      const tomorrowTitle = document.getElementById('tomorrowTitle');
+      const tomorrowReason = document.getElementById('tomorrowReason');
 
-    /**
-     * =========================================================================
-     * MODULE 6: NotificationManager
-     * Handles browser Web Notifications API permissions, deduplication of
-     * contingency alerts, and in-app visual push banners.
-     * =========================================================================
-     */
-    const NotificationManager = (() => {
-      let bannerTimeout = null;
-
-      function getPermissionStatus() {
-        if (!('Notification' in window)) return 'unsupported';
-        return Notification.permission;
-      }
-
-      async function requestPermission() {
-        if (!('Notification' in window)) return 'unsupported';
-        try {
-          return await Notification.requestPermission();
-        } catch (err) {
-          return Notification.permission || 'default';
-        }
-      }
-
-      function showInAppBanner(title, body, type = 'info') {
-        const banner = document.getElementById('simulatedPushBanner');
-        const icon = document.getElementById('pushBannerIcon');
-        const titleEl = document.getElementById('pushBannerTitle');
-        const bodyEl = document.getElementById('pushBannerBody');
-
-        if (!banner || !icon || !titleEl || !bodyEl) return;
-
-        titleEl.textContent = title;
-        bodyEl.textContent = body;
-
-        if (type === 'danger') {
-          icon.className = 'w-10 h-10 rounded-xl bg-rose-500 flex items-center justify-center shrink-0 text-white font-bold shadow-inner';
-        } else if (type === 'success') {
-          icon.className = 'w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center shrink-0 text-slate-950 font-bold shadow-inner';
+      if (todayEval.valid && tomorrowRule && tomorrowRule.activa) {
+        const tomorrowEval = evaluateForDate(tomorrowIso, lastDigit, state.hologram, tomorrowRule);
+        tomorrowBanner.classList.remove('hidden');
+        if (!tomorrowEval.canCirculate) {
+          tomorrowBanner.className =
+            'rounded-xl border border-amber-500/60 bg-amber-950/60 px-3.5 py-2.5 text-xs space-y-1 text-amber-100';
+          tomorrowTitle.textContent = '⚠️ AVISO PARA MAÑANA: NO CIRCULAS';
+          tomorrowReason.textContent = tomorrowEval.reason;
         } else {
-          icon.className = 'w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center shrink-0 text-slate-950 font-bold shadow-inner';
+          tomorrowBanner.className =
+            'rounded-xl border border-sky-500/40 bg-sky-950/40 px-3.5 py-2.5 text-xs space-y-1 text-sky-100';
+          tomorrowTitle.textContent = 'ℹ️ AVISO PARA MAÑANA: SÍ CIRCULAS';
+          tomorrowReason.textContent = tomorrowEval.reason;
         }
-
-        banner.classList.remove('hidden');
-        banner.classList.remove('push-banner-enter');
-        void banner.offsetWidth;
-        banner.classList.add('push-banner-enter');
-
-        if (bannerTimeout) clearTimeout(bannerTimeout);
-        bannerTimeout = setTimeout(() => {
-          hideInAppBanner();
-        }, 7000);
+      } else {
+        tomorrowBanner.classList.add('hidden');
       }
 
-      function hideInAppBanner() {
-        const banner = document.getElementById('simulatedPushBanner');
-        if (banner) banner.classList.add('hidden');
+      // Panel Monitor CAMe
+      const badge = document.getElementById('cameBadge');
+      const dot = document.getElementById('cameDot');
+      const badgeText = document.getElementById('cameBadgeText');
+      const cameMessage = document.getElementById('cameMessage');
+      const cameMeta = document.getElementById('cameMeta');
+
+      if (todayRule?.activa || tomorrowRule?.activa) {
+        badge.className =
+          'inline-flex items-center gap-1.5 rounded-full bg-amber-950/90 border border-amber-600/70 px-3 py-1 text-xs font-semibold text-amber-300';
+        dot.className = 'h-2 w-2 rounded-full bg-amber-400 animate-pulse';
+        badgeText.textContent = 'Contingencia Activa';
+      } else {
+        badge.className =
+          'inline-flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-800/60 px-3 py-1 text-xs font-medium text-emerald-300';
+        dot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+        badgeText.textContent = state.came.ok ? 'En línea • Normal' : 'Modo ordinario';
       }
 
-      function notifyUser({ title, body, type = 'info', tag = 'hnc-alert', showBanner = true }) {
-        if (showBanner) {
-          showInAppBanner(title, body, type);
-        }
+      cameMessage.textContent = state.came.mensaje;
+      const timeStr = state.came.verificadoEn
+        ? new Date(state.came.verificadoEn).toLocaleTimeString('es-MX', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : '—';
+      cameMeta.textContent = `Última verificación: ${timeStr} • Fuente: CAMe (gob.mx/comisionambiental)`;
 
-        try {
-          if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification(title, {
-              body,
-              tag
+      updateNotifyButtonLabel();
+    }
+
+    function maybeTriggerContingencyNotification() {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const lastDigit = extractLastDigit(state.plate);
+      if (lastDigit === null) return;
+
+      const todayIso = getCdmxIsoDate(0);
+      const tomorrowIso = getCdmxIsoDate(1);
+      const todayRule = state.came.restriccionesPorFecha[todayIso];
+      const tomorrowRule = state.came.restriccionesPorFecha[tomorrowIso];
+
+      const checks = [
+        { iso: todayIso, label: 'HOY', rule: todayRule },
+        { iso: tomorrowIso, label: 'MAÑANA', rule: tomorrowRule },
+      ];
+
+      for (const item of checks) {
+        if (!item.rule || !item.rule.activa) continue;
+        const result = evaluateForDate(item.iso, lastDigit, state.hologram, item.rule);
+        if (!result.canCirculate) {
+          const eventKey = `${item.iso}_${state.plate}_${state.hologram}`;
+          if (localStorage.getItem(NOTIFIED_EVENT_KEY) !== eventKey) {
+            localStorage.setItem(NOTIFIED_EVENT_KEY, eventKey);
+            new Notification(`⚠️ ${item.label} NO CIRCULAS (${state.plate.toUpperCase()})`, {
+              body: result.reason,
             });
           }
-        } catch (err) {
-          console.info('Notificación nativa omitida en este entorno; se mostró aviso en pantalla.');
+          break;
         }
       }
+    }
 
-      /**
-       * Fires a native/in-app contingency alert once per unique CAMe event + plate.
-       */
-      function notifyContingencyOnce(cameData, evaluation) {
-        if (!cameData || !cameData.contingenciaActiva) return;
-
-        const plateKey = evaluation ? evaluation.plate : 'SIN_PLACA';
-        const eventFingerprint = `${cameData.fase}_${cameData.actualizado}_${plateKey}`;
-        const lastNotified = StorageService.getLastNotifiedEventId();
-
-        if (lastNotified === eventFingerprint) {
-          return; // Already notified for this exact contingency event
-        }
-
-        StorageService.setLastNotifiedEventId(eventFingerprint);
-
-        if (evaluation) {
-          const title = evaluation.finalNoCircula
-            ? `🚨 ALERTA CAMe: Hoy NO circula ${evaluation.plate}`
-            : `⚠️ ${cameData.fase} Activa (${evaluation.plate})`;
-          notifyUser({
-            title,
-            body: evaluation.contingencyReason,
-            type: evaluation.finalNoCircula ? 'danger' : 'info',
-            tag: 'came-contingency-alert',
-            showBanner: true
-          });
-        } else {
-          notifyUser({
-            title: `⚠️ ${cameData.fase} Activada (CAMe)`,
-            body: cameData.mensaje,
-            type: 'danger',
-            tag: 'came-contingency-alert',
-            showBanner: true
-          });
-        }
+    function updateNotifyButtonLabel() {
+      const btn = document.getElementById('notifyBtn');
+      if (!('Notification' in window)) {
+        btn.textContent = '🔕 Notificaciones no soportadas en este navegador';
+        return;
       }
-
-      return {
-        getPermissionStatus,
-        requestPermission,
-        notifyUser,
-        notifyContingencyOnce,
-        hideInAppBanner
-      };
-    })();
-
-    /**
-     * =========================================================================
-     * MODULE 7: UIController
-     * Binds DOM events, coordinates CameApiClient + CirculationRulesEngine,
-     * and renders state cleanly.
-     * =========================================================================
-     */
-    const UIController = (() => {
-      let latestCameData = null;
-      let isFetchingCame = false;
-
-      const els = {
-        currentDateLabel: document.getElementById('currentDateLabel'),
-        vehicleForm: document.getElementById('vehicleForm'),
-        plateInput: document.getElementById('plateInput'),
-        detectedDigitWrapper: document.getElementById('detectedDigitWrapper'),
-        detectedDigitValue: document.getElementById('detectedDigitValue'),
-        hologramSelect: document.getElementById('hologramSelect'),
-        savedBadge: document.getElementById('savedBadge'),
-        statusEmptyState: document.getElementById('statusEmptyState'),
-        statusActiveContent: document.getElementById('statusActiveContent'),
-        todayVerdictBanner: document.getElementById('todayVerdictBanner'),
-        todayVerdictIcon: document.getElementById('todayVerdictIcon'),
-        todayVerdictLabel: document.getElementById('todayVerdictLabel'),
-        todayVerdictTitle: document.getElementById('todayVerdictTitle'),
-        todayVerdictReason: document.getElementById('todayVerdictReason'),
-        engomadoColorDot: document.getElementById('engomadoColorDot'),
-        engomadoNameText: document.getElementById('engomadoNameText'),
-        plateSummaryText: document.getElementById('plateSummaryText'),
-        weekdayRestText: document.getElementById('weekdayRestText'),
-        weekdayRestSubtext: document.getElementById('weekdayRestSubtext'),
-        saturdayRestText: document.getElementById('saturdayRestText'),
-        saturdayRestSubtext: document.getElementById('saturdayRestSubtext'),
-        contingencyBanner: document.getElementById('contingencyBanner'),
-        contingencyPhaseBadge: document.getElementById('contingencyPhaseBadge'),
-        contingencyHeadline: document.getElementById('contingencyHeadline'),
-        contingencyOfficialMsg: document.getElementById('contingencyOfficialMsg'),
-        contingencyPersonalImpact: document.getElementById('contingencyPersonalImpact'),
-        cameConnectionBadge: document.getElementById('cameConnectionBadge'),
-        cameConnectionDot: document.getElementById('cameConnectionDot'),
-        cameConnectionLabel: document.getElementById('cameConnectionLabel'),
-        cameStatusSummary: document.getElementById('cameStatusSummary'),
-        cameLastCheckedText: document.getElementById('cameLastCheckedText'),
-        cameSourceText: document.getElementById('cameSourceText'),
-        refreshCameBtn: document.getElementById('refreshCameBtn'),
-        refreshCameSpinner: document.getElementById('refreshCameSpinner'),
-        refreshCameBtnText: document.getElementById('refreshCameBtnText'),
-        enableNotificationsBtn: document.getElementById('enableNotificationsBtn'),
-        enableNotificationsBtnText: document.getElementById('enableNotificationsBtnText'),
-        notifStatusBadge: document.getElementById('notifStatusBadge'),
-        notifHelperExplanation: document.getElementById('notifHelperExplanation'),
-        installAccordionToggle: document.getElementById('installAccordionToggle'),
-        installAccordionContent: document.getElementById('installAccordionContent'),
-        installAccordionChevron: document.getElementById('installAccordionChevron'),
-        clearDataBtn: document.getElementById('clearDataBtn')
-      };
-
-      function renderTodayDate() {
-        const now = new Date();
-        const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
-        els.currentDateLabel.textContent = now.toLocaleDateString('es-MX', options);
+      if (Notification.permission === 'granted') {
+        btn.textContent = '🔔 Notificaciones Activadas';
+      } else if (Notification.permission === 'denied') {
+        btn.textContent = '🔕 Notificaciones bloqueadas en ajustes';
+      } else {
+        btn.textContent = '🔔 Activar notificaciones en este dispositivo';
       }
+    }
 
-      function formatTime(dateObj) {
-        return dateObj.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    async function fetchCameStatus() {
+      const btn = document.getElementById('refreshCameBtn');
+      btn.disabled = true;
+      btn.textContent = 'Consultando CAMe...';
+      try {
+        const res = await fetch('/api/came', { cache: 'no-store' });
+        const raw = await res.json();
+        state.came = normalizeCameResponse(raw);
+        renderUI();
+        maybeTriggerContingencyNotification();
+      } catch {
+        renderUI();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '↻ Consultar CAMe ahora';
       }
+    }
 
-      function refreshNotificationPermissionUI() {
-        const status = NotificationManager.getPermissionStatus();
+    function loadSavedVehicle() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        state.plate = parsed.plate || '';
+        state.hologram = parsed.hologram || '0/00';
+        document.getElementById('plateInput').value = state.plate;
+        document.getElementById('hologramSelect').value = state.hologram;
+      } catch {}
+    }
 
-        if (status === 'unsupported') {
-          els.notifStatusBadge.textContent = 'No soportado';
-          els.notifStatusBadge.className = 'shrink-0 font-semibold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300';
-          els.notifHelperExplanation.textContent = 'En iPhone/iPad agrega primero esta app a tu pantalla de inicio (Safari → Compartir → Agregar a inicio).';
-          return;
-        }
+    document.getElementById('saveBtn').addEventListener('click', () => {
+      state.plate = document.getElementById('plateInput').value.trim().toUpperCase();
+      state.hologram = document.getElementById('hologramSelect').value;
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ plate: state.plate, hologram: state.hologram })
+      );
+      renderUI();
+      maybeTriggerContingencyNotification();
+    });
 
-        if (status === 'granted') {
-          els.notifStatusBadge.textContent = 'Activas';
-          els.notifStatusBadge.className = 'shrink-0 font-semibold px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300';
-          els.enableNotificationsBtnText.textContent = 'Notificaciones Activadas (Probar aviso)';
-          els.notifHelperExplanation.textContent = 'Listo: recibirás una alerta automática si CAMe activa contingencia.';
-        } else if (status === 'denied') {
-          els.notifStatusBadge.textContent = 'Bloqueadas';
-          els.notifStatusBadge.className = 'shrink-0 font-semibold px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300';
-          els.enableNotificationsBtnText.textContent = 'Permiso bloqueado en navegador';
-          els.notifHelperExplanation.textContent = 'Bloqueadas en tu navegador; aún verás las alertas críticas aquí dentro.';
-        } else {
-          els.notifStatusBadge.textContent = 'Sin activar';
-          els.notifStatusBadge.className = 'shrink-0 font-semibold px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300';
-          els.enableNotificationsBtnText.textContent = 'Activar Notificaciones Push';
-          els.notifHelperExplanation.textContent = 'Autoriza avisos para enterarte al instante si se activa Doble Hoy No Circula.';
-        }
-      }
+    document.getElementById('refreshCameBtn').addEventListener('click', fetchCameStatus);
 
-      async function handleRequestNotifications() {
-        const current = NotificationManager.getPermissionStatus();
-        if (current === 'unsupported') {
-          NotificationManager.notifyUser({
-            title: 'Instalación requerida en iOS',
-            body: 'En iPhone/iPad agrega esta web a tu Pantalla de Inicio desde Safari para habilitar notificaciones.',
-            type: 'info'
-          });
-          return;
-        }
+    document.getElementById('notifyBtn').addEventListener('click', async () => {
+      if (!('Notification' in window)) return;
+      await Notification.requestPermission();
+      updateNotifyButtonLabel();
+      maybeTriggerContingencyNotification();
+    });
 
-        if (current === 'granted') {
-          NotificationManager.notifyUser({
-            title: 'Alertas locales activas',
-            body: 'Tu dispositivo está listo para notificarte cuando /api/came reporte Contingencia Ambiental.',
-            type: 'success'
-          });
-          return;
-        }
+    document.getElementById('clearDataBtn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(NOTIFIED_EVENT_KEY);
+      state.plate = '';
+      state.hologram = '0/00';
+      document.getElementById('plateInput').value = '';
+      document.getElementById('hologramSelect').value = '0/00';
+      renderUI();
+    });
 
-        const result = await NotificationManager.requestPermission();
-        refreshNotificationPermissionUI();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') fetchCameStatus();
+    });
 
-        if (result === 'granted') {
-          NotificationManager.notifyUser({
-            title: '¡Notificaciones activadas!',
-            body: 'Te avisaremos automáticamente si se activa contingencia en CDMX o Edomex.',
-            type: 'success'
-          });
-        } else {
-          NotificationManager.notifyUser({
-            title: 'Permiso no concedido',
-            body: 'Podrás seguir consultando el estado oficial y viendo las alertas visuales en la app.',
-            type: 'info'
-          });
-        }
-      }
-
-      function updateCirculationDisplay() {
-        const rawPlate = els.plateInput.value;
-        const hologram = els.hologramSelect.value;
-        const lastDigit = PlateParser.extractLastDigit(rawPlate);
-
-        if (lastDigit !== null) {
-          els.detectedDigitWrapper.classList.remove('hidden');
-          els.detectedDigitValue.textContent = lastDigit;
-        } else {
-          els.detectedDigitWrapper.classList.add('hidden');
-          els.statusEmptyState.classList.remove('hidden');
-          els.statusActiveContent.classList.add('hidden');
-          updateContingencyBanner(null);
-          return null;
-        }
-
-        const evaluation = CirculationRulesEngine.evaluate({
-          plate: rawPlate,
-          hologram,
-          date: new Date(),
-          cameData: latestCameData
-        });
-
-        if (!evaluation) return null;
-
-        els.statusEmptyState.classList.add('hidden');
-        els.statusActiveContent.classList.remove('hidden');
-
-        // Engomado info
-        els.engomadoColorDot.style.backgroundColor = evaluation.engomado.hex;
-        els.engomadoNameText.textContent = `${evaluation.engomado.colorName} (${evaluation.engomado.digitsText})`;
-        const holLabel = evaluation.hologram === '0' ? 'Hol. 0/00' : (evaluation.hologram === 'EXENTO' ? 'Exento' : `Hol. ${evaluation.hologram}`);
-        els.plateSummaryText.textContent = `${evaluation.plate} • ${holLabel}`;
-
-        // Schedule grid
-        els.weekdayRestText.textContent = evaluation.weekdayTitle;
-        els.weekdayRestSubtext.textContent = evaluation.weekdaySub;
-        els.saturdayRestText.textContent = evaluation.saturdayTitle;
-        els.saturdayRestSubtext.textContent = evaluation.saturdaySub;
-
-        // Today verdict banner
-        if (evaluation.finalNoCircula) {
-          els.todayVerdictBanner.className = 'p-4 bg-rose-50 dark:bg-rose-950/60 border-b border-rose-200/80 dark:border-rose-900/70 flex items-center justify-between gap-3';
-          els.todayVerdictIcon.className = 'w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm';
-          els.todayVerdictIcon.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>`;
-          els.todayVerdictLabel.className = 'text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400';
-          els.todayVerdictTitle.textContent = 'HOY NO CIRCULAS';
-        } else {
-          els.todayVerdictBanner.className = 'p-4 bg-emerald-50 dark:bg-emerald-950/50 border-b border-emerald-200/70 dark:border-emerald-900/60 flex items-center justify-between gap-3';
-          els.todayVerdictIcon.className = 'w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm';
-          els.todayVerdictIcon.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>`;
-          els.todayVerdictLabel.className = 'text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400';
-          els.todayVerdictTitle.textContent = 'HOY SÍ CIRCULAS';
-        }
-        els.todayVerdictReason.textContent = evaluation.finalReason;
-
-        updateContingencyBanner(evaluation);
-        return evaluation;
-      }
-
-      function updateContingencyBanner(evaluation) {
-        if (!latestCameData || !latestCameData.contingenciaActiva) {
-          els.contingencyBanner.classList.add('hidden');
-          return;
-        }
-
-        els.contingencyBanner.classList.remove('hidden');
-        els.contingencyPhaseBadge.textContent = latestCameData.fase || 'Contingencia Ambiental';
-        els.contingencyHeadline.textContent = 'Doble Hoy No Circula Activado (CAMe)';
-        els.contingencyOfficialMsg.textContent = latestCameData.mensaje;
-
-        if (evaluation) {
-          els.contingencyPersonalImpact.textContent = evaluation.finalNoCircula
-            ? `🚫 Tu vehículo (${evaluation.plate}): ${evaluation.contingencyReason}`
-            : `✅ Tu vehículo (${evaluation.plate}): ${evaluation.contingencyReason}`;
-        } else {
-          els.contingencyPersonalImpact.textContent = 'Ingresa tu placa arriba para verificar automáticamente si tu vehículo tiene restricción hoy.';
-        }
-      }
-
-      async function syncCameStatus(trigger = 'manual') {
-        if (isFetchingCame) return;
-        isFetchingCame = true;
-
-        // Loading state UI
-        els.refreshCameBtn.disabled = true;
-        els.refreshCameSpinner.classList.add('animate-spin');
-        els.refreshCameBtnText.textContent = 'Consultando CAMe...';
-
-        const result = await CameApiClient.fetchStatus();
-
-        isFetchingCame = false;
-        els.refreshCameBtn.disabled = false;
-        els.refreshCameSpinner.classList.remove('animate-spin');
-        els.refreshCameBtnText.textContent = 'Consultar CAMe ahora';
-        els.cameLastCheckedText.textContent = `Última verificación: ${formatTime(result.checkedAt)}`;
-
-        if (result.ok && result.data) {
-          latestCameData = result.data;
-          els.cameSourceText.textContent = `Fuente: ${result.data.fuente}`;
-
-          if (result.data.contingenciaActiva) {
-            els.cameConnectionBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300';
-            els.cameConnectionDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping';
-            els.cameConnectionLabel.textContent = 'Contingencia Activa';
-            els.cameStatusSummary.textContent = `${result.data.fase}: ${result.data.mensaje}`;
-            els.cameStatusSummary.className = 'text-xs font-bold text-rose-600 dark:text-rose-400 mt-0.5';
-          } else {
-            els.cameConnectionBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300';
-            els.cameConnectionDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
-            els.cameConnectionLabel.textContent = 'En línea • Normal';
-            els.cameStatusSummary.textContent = result.data.mensaje || 'Sin contingencia ambiental. Opera calendario ordinario.';
-            els.cameStatusSummary.className = 'text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5';
-          }
-
-          const evaluation = updateCirculationDisplay();
-
-          if (result.data.contingenciaActiva) {
-            NotificationManager.notifyContingencyOnce(result.data, evaluation);
-          } else if (trigger === 'manual') {
-            NotificationManager.notifyUser({
-              title: 'CAMe consultado correctamente',
-              body: 'No hay contingencia ambiental activa. Aplica el calendario ordinario.',
-              type: 'success'
-            });
-          }
-        } else {
-          // Graceful fallback when /api/came is 404 (not yet deployed) or offline
-          latestCameData = null;
-          els.cameConnectionBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300';
-          els.cameConnectionDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
-          els.cameConnectionLabel.textContent = 'Modo ordinario';
-          els.cameStatusSummary.textContent = 'Sin conexión al endpoint /api/came — Mostrando calendario ordinario';
-          els.cameStatusSummary.className = 'text-xs font-semibold text-slate-700 dark:text-slate-300 mt-0.5';
-          els.cameSourceText.textContent = 'Fuente: Reglas oficiales locales';
-
-          updateCirculationDisplay();
-
-          if (trigger === 'manual') {
-            NotificationManager.notifyUser({
-              title: 'Sin conexión a /api/came',
-              body: 'Mostrando calendario ordinario local. Verifica que la función serverless /api/came esté desplegada en Vercel.',
-              type: 'info'
-            });
-          }
-        }
-      }
-
-      function bindEvents() {
-        els.plateInput.addEventListener('input', () => {
-          els.savedBadge.classList.add('hidden');
-          updateCirculationDisplay();
-        });
-
-        els.hologramSelect.addEventListener('change', () => {
-          els.savedBadge.classList.add('hidden');
-          updateCirculationDisplay();
-        });
-
-        els.vehicleForm.addEventListener('submit', (e) => {
-          e.preventDefault();
-          const plate = PlateParser.normalize(els.plateInput.value);
-          const digit = PlateParser.extractLastDigit(plate);
-
-          if (digit === null) {
-            els.plateInput.focus();
-            NotificationManager.notifyUser({
-              title: 'Placa incompleta',
-              body: 'Ingresa al menos un número en tu placa (ej. ABC-123-A) para calcular tu calendario.',
-              type: 'info'
-            });
-            return;
-          }
-
-          const saved = StorageService.saveVehicle({
-            plate,
-            hologram: els.hologramSelect.value
-          });
-
-          if (saved) {
-            els.savedBadge.classList.remove('hidden');
-            const evaluation = updateCirculationDisplay();
-            if (latestCameData && latestCameData.contingenciaActiva) {
-              NotificationManager.notifyContingencyOnce(latestCameData, evaluation);
-            } else {
-              NotificationManager.notifyUser({
-                title: 'Vehículo guardado localmente',
-                body: `Placa ${plate} almacenada solo en este teléfono. Cero datos enviados a servidores.`,
-                type: 'success'
-              });
-            }
-          }
-        });
-
-        els.refreshCameBtn.addEventListener('click', () => syncCameStatus('manual'));
-        els.enableNotificationsBtn.addEventListener('click', handleRequestNotifications);
-
-        els.installAccordionToggle.addEventListener('click', () => {
-          const isHidden = els.installAccordionContent.classList.contains('hidden');
-          if (isHidden) {
-            els.installAccordionContent.classList.remove('hidden');
-            els.installAccordionChevron.classList.add('rotate-180');
-            els.installAccordionToggle.setAttribute('aria-expanded', 'true');
-          } else {
-            els.installAccordionContent.classList.add('hidden');
-            els.installAccordionChevron.classList.remove('rotate-180');
-            els.installAccordionToggle.setAttribute('aria-expanded', 'false');
-          }
-        });
-
-        els.clearDataBtn.addEventListener('click', () => {
-          StorageService.clearAll();
-          els.plateInput.value = '';
-          els.hologramSelect.value = '0';
-          els.savedBadge.classList.add('hidden');
-          updateCirculationDisplay();
-
-          NotificationManager.notifyUser({
-            title: 'Datos locales eliminados',
-            body: 'Se borró tu placa y el historial de alertas de la memoria de este navegador.',
-            type: 'info'
-          });
-        });
-      }
-
-      function init() {
-        PWAManager.initManifest();
-        renderTodayDate();
-        refreshNotificationPermissionUI();
-        bindEvents();
-
-        const stored = StorageService.getVehicle();
-        if (stored && stored.plate) {
-          els.plateInput.value = stored.plate;
-          els.hologramSelect.value = stored.hologram || '0';
-          els.savedBadge.classList.remove('hidden');
-          updateCirculationDisplay();
-        }
-
-        // Initial automatic check + 15-min polling + visibilitychange listener
-        syncCameStatus('init');
-        CameApiClient.startAutoPolling((reason) => syncCameStatus(reason));
-      }
-
-      function hideSimulatedPush() {
-        NotificationManager.hideInAppBanner();
-      }
-
-      return { init, hideSimulatedPush };
-    })();
-
-    window.addEventListener('DOMContentLoaded', UIController.init);
+    loadSavedVehicle();
+    renderUI();
+    fetchCameStatus();
+    setInterval(fetchCameStatus, 15 * 60 * 1000);
   </script>
 </body>
 </html>
