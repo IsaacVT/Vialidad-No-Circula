@@ -75,17 +75,20 @@ function stripHtml(html) {
 }
 
 function extractLatestBulletinUrls(html) {
-  const regex = /href=["'](\/comisionambiental\/(?:prensa|es\/articulos)\/[^"'#?]+)["']/gi;
+  // Captura rutas relativas y absolutas (/prensa/, /articulos/, /es/articulos/) en orden de aparición
+  const regex =
+    /href=["']((?:https?:\/\/www\.gob\.mx)?\/comisionambiental\/(?:prensa|articulos|es\/articulos)\/[^"'#?]+)["']/gi;
   const urls = new Set();
   let match;
-  while ((match = regex.exec(html)) !== null && urls.size < 5) {
-    urls.add(`${CAME_BASE}${match[1]}`);
+  while ((match = regex.exec(html)) !== null && urls.size < 6) {
+    const rawHref = match[1];
+    const fullUrl = rawHref.startsWith('http') ? rawHref : `${CAME_BASE}${rawHref}`;
+    urls.add(fullUrl);
   }
   return Array.from(urls);
 }
 
 function extractTargetDateIso(plainText, cdmxToday, cdmxTomorrow) {
-  // 1. "Hoy/Mañana martes 8 de diciembre"
   const relativeDateRegex =
     /(hoy|ma[ñn]ana)\s+(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)/i;
   const relMatch = plainText.match(relativeDateRegex);
@@ -98,7 +101,6 @@ function extractTargetDateIso(plainText, cdmxToday, cdmxTomorrow) {
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
 
-  // 2. "este miércoles 9 de diciembre" o fecha explícita con día de la semana
   const weekdayDateRegex =
     /(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)/i;
   const wdMatch = plainText.match(weekdayDateRegex);
@@ -111,7 +113,6 @@ function extractTargetDateIso(plainText, cdmxToday, cdmxTomorrow) {
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
 
-  // 3. Fecha de encabezado de boletín: "9 de diciembre de 2026"
   const fullDateRegex =
     /(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de\s+(20\d{2})/i;
   const fullMatch = plainText.match(fullDateRegex);
@@ -130,7 +131,7 @@ function extractTargetDateIso(plainText, cdmxToday, cdmxTomorrow) {
 }
 
 function extractHourTag(plainText, url) {
-  const hourMatch = plainText.match(/(\d{1,2})[:.](\d{2})\s*(?:horas|hrs)/i);
+  const hourMatch = plainText.match(/\b(\d{1,2})[:.](\d{2})(?:\s*(?:horas|hrs))?\b/i);
   if (hourMatch) {
     return `${hourMatch[1].padStart(2, '0')}-${hourMatch[2]}`;
   }
@@ -243,6 +244,17 @@ function evaluateBulletinText(plainText, url, cdmxToday, cdmxTomorrow) {
   };
 }
 
+function checkTopIndexCardSuspension(indexHtml, cdmxToday, cdmxTomorrow) {
+  // Analiza los primeros 2500 caracteres de texto visible en la portada de CAMe (tarjeta más reciente)
+  const topSnippet = stripHtml(indexHtml).slice(0, 2500);
+  const suspensionMatch = topSnippet.match(
+    /(?:se\s+suspende[n]?|concluye[n]?|finaliza[n]?|se\s+levanta[n]?)[\s\S]{0,180}?contingencia\s+ambiental[\s\S]{0,140}?(\d{1,2}\s+de\s+[a-záéíóú]+\s+de\s+20\d{2})/i
+  );
+  if (!suspensionMatch) return null;
+
+  return evaluateBulletinText(suspensionMatch[0], CAME_INDEX_URL, cdmxToday, cdmxTomorrow);
+}
+
 async function fetchText(url) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 6000);
@@ -258,7 +270,7 @@ async function fetchText(url) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=60');
+  res.setHeader('Cache-Control', 's-maxage=120, stale-while-revalidate=30');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
   const cdmxToday = getCdmxDateInfo(0);
@@ -268,8 +280,15 @@ export default async function handler(req, res) {
 
   try {
     const indexHtml = await fetchText(CAME_INDEX_URL);
-    const bulletinUrls = extractLatestBulletinUrls(indexHtml);
 
+    // 1. Verificación inmediata en la tarjeta superior de la portada de CAMe
+    const topCardSuspension = checkTopIndexCardSuspension(indexHtml, cdmxToday, cdmxTomorrow);
+    if (topCardSuspension && topCardSuspension.suspendida) {
+      restriccionesPorFecha[topCardSuspension.targetDateIso] = topCardSuspension;
+    }
+
+    // 2. Revisión de los boletines individuales en orden cronológico (más reciente primero)
+    const bulletinUrls = extractLatestBulletinUrls(indexHtml);
     for (const url of bulletinUrls) {
       const bulletinHtml = await fetchText(url);
       if (!bulletinHtml) continue;
@@ -277,22 +296,27 @@ export default async function handler(req, res) {
       const parsed = evaluateBulletinText(stripHtml(bulletinHtml), url, cdmxToday, cdmxTomorrow);
       if (!parsed) continue;
 
-      // Los boletines vienen ordenados del más reciente al más antiguo:
-      // conservamos el primer (más nuevo) dictamen encontrado para cada fecha
       if (!restriccionesPorFecha[parsed.targetDateIso]) {
         restriccionesPorFecha[parsed.targetDateIso] = parsed;
-        if (latestSourceUrl === CAME_INDEX_URL) {
-          latestSourceUrl = url;
-        }
+      }
+      if (latestSourceUrl === CAME_INDEX_URL) {
+        latestSourceUrl = url;
+      }
+
+      // Si el boletín más reciente confirma suspensión hoy, no sobrescribir con boletines previos
+      if (parsed.suspendida && parsed.targetDateIso === cdmxToday.iso) {
+        restriccionesPorFecha[cdmxToday.iso] = parsed;
+        latestSourceUrl = url;
+        break;
       }
     }
 
-    // Si hoy se suspendió la contingencia, se anula cualquier restricción previa para mañana
+    // 3. Si hoy se suspendió la contingencia, anular cualquier restricción preventiva de mañana
     if (restriccionesPorFecha[cdmxToday.iso]?.suspendida) {
       delete restriccionesPorFecha[cdmxTomorrow.iso];
     }
 
-    // Si solo apareció el boletín de mañana con "Continúa / Se mantiene Fase I" y hoy no hubo suspensión
+    // 4. Si solo apareció el boletín de mañana con "Continúa / Se mantiene Fase I" y hoy no hubo suspensión
     const tomorrowEntry = restriccionesPorFecha[cdmxTomorrow.iso];
     if (
       tomorrowEntry &&
@@ -313,7 +337,7 @@ export default async function handler(req, res) {
       };
     }
 
-    // Respaldo secundario si no se encontraron boletines individuales
+    // 5. Respaldo secundario si no se encontraron boletines individuales
     if (Object.keys(restriccionesPorFecha).length === 0) {
       const secondaryHtml = `${indexHtml} ${await fetchText(AIRE_CDMX_URL)}`;
       const secondaryParsed = evaluateBulletinText(
