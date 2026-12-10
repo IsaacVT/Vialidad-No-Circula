@@ -30,6 +30,15 @@
       </span>
     </header>
 
+    <!-- Banner de alerta visual (aparece al activarse o suspenderse una contingencia) -->
+    <div id="alertToast" class="hidden rounded-2xl border p-3.5 text-xs space-y-1 shadow-lg">
+      <div class="flex items-center justify-between gap-2">
+        <p id="alertToastTitle" class="font-bold uppercase tracking-wide"></p>
+        <button id="closeToastBtn" type="button" class="text-slate-300 hover:text-white px-1.5 py-0.5 rounded">✕</button>
+      </div>
+      <p id="alertToastBody" class="leading-relaxed"></p>
+    </div>
+
     <!-- Formulario de vehículo -->
     <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3 shadow-lg">
       <div class="grid grid-cols-2 gap-3">
@@ -81,7 +90,7 @@
         </div>
       </div>
 
-      <!-- Aviso preventivo para MAÑANA (solo aparece si CAMe ya publicó restricción para mañana) -->
+      <!-- Aviso preventivo para MAÑANA -->
       <div id="tomorrowBanner" class="hidden rounded-xl border px-3.5 py-2.5 text-xs space-y-1">
         <p id="tomorrowTitle" class="font-bold uppercase tracking-wide"></p>
         <p id="tomorrowReason" class="leading-relaxed"></p>
@@ -162,6 +171,7 @@
   <script>
     const STORAGE_KEY = 'hnc_private_vehicle_v2';
     const NOTIFIED_EVENT_KEY = 'hnc_last_notified_event';
+    const NOTIFIED_SUSPENSION_KEY = 'hnc_last_notified_suspension';
 
     const STICKER_BY_DIGIT = {
       5: { name: 'Amarillo (5 y 6)', color: 'bg-amber-400' },
@@ -190,6 +200,8 @@
       came: {
         ok: false,
         contingenciaActiva: false,
+        suspendidaHoy: false,
+        suspensionId: null,
         fase: 'Normal',
         hoyIso: '',
         mananaIso: '',
@@ -233,6 +245,8 @@
           if (!rule || typeof rule !== 'object') continue;
           byDate[iso] = {
             activa: Boolean(rule.activa),
+            suspendida: Boolean(rule.suspendida),
+            suspensionId: rule.suspensionId || null,
             fase: rule.fase || 'Fase I (Doble Hoy No Circula)',
             hologramas0y00: Array.isArray(rule.hologramas0y00)
               ? rule.hologramas0y00.map(Number).filter((n) => !Number.isNaN(n))
@@ -247,6 +261,8 @@
       return {
         ok: Boolean(safe.ok),
         contingenciaActiva: Boolean(safe.contingenciaActiva),
+        suspendidaHoy: Boolean(safe.suspendidaHoy),
+        suspensionId: safe.suspensionId || null,
         fase: safe.fase || 'Normal',
         hoyIso: safe.hoyIso || getCdmxIsoDate(0),
         mananaIso: safe.mananaIso || getCdmxIsoDate(1),
@@ -261,19 +277,27 @@
     function evaluateForDate(isoDate, lastDigit, hologram, contingencyRule) {
       const dow = getDowFromIso(isoDate);
       const hol = String(hologram || '').toLowerCase();
+      const wasSuspended = Boolean(contingencyRule && contingencyRule.suspendida && !contingencyRule.activa);
 
       if (lastDigit === null) {
-        return { valid: false, canCirculate: true, reason: 'Ingresa una placa con al menos un dígito.' };
+        return { valid: false, canCirculate: true, wasSuspended, reason: 'Ingresa una placa con al menos un dígito.' };
       }
 
       if (hol === 'exento') {
-        return { valid: true, canCirculate: true, reason: 'Vehículo exento de restricciones.' };
+        return {
+          valid: true,
+          canCirculate: true,
+          wasSuspended,
+          reason: wasSuspended
+            ? 'Contingencia suspendida. Tu vehículo exento circula sin restricciones.'
+            : 'Vehículo exento de restricciones.',
+        };
       }
 
       const ordinaryDigits = ORDINARY_BY_DOW[dow] || [];
       const isOrdinaryWeekday = ordinaryDigits.includes(lastDigit);
 
-      // 1. Reglas extraordinarias de Contingencia Ambiental para esa fecha
+      // 1. Reglas extraordinarias cuando la contingencia está ACTIVA
       if (contingencyRule && contingencyRule.activa) {
         if (['0', '00', '0/00'].includes(hol)) {
           const restricted00 =
@@ -285,14 +309,14 @@
             return {
               valid: true,
               canCirculate: false,
-              isContingency: true,
+              wasSuspended: false,
               reason: `Contingencia ${contingencyRule.fase}: suspenden circulación holograma 0 y 00 con terminación ${restricted00.join(' u ')}.`,
             };
           }
           return {
             valid: true,
             canCirculate: true,
-            isContingency: true,
+            wasSuspended: false,
             reason: `Contingencia ${contingencyRule.fase} activa, pero tu terminación (${lastDigit}) sí circula.`,
           };
         }
@@ -301,7 +325,7 @@
           return {
             valid: true,
             canCirculate: false,
-            isContingency: true,
+            wasSuspended: false,
             reason: `Contingencia ${contingencyRule.fase}: holograma 2 suspende circulación de 5:00 a 22:00 h.`,
           };
         }
@@ -315,31 +339,52 @@
             return {
               valid: true,
               canCirculate: false,
-              isContingency: true,
+              wasSuspended: false,
               reason: `Contingencia ${contingencyRule.fase}: suspenden circulación holograma 1 terminación ${restricted1.join(', ')}.`,
             };
           }
           return {
             valid: true,
             canCirculate: true,
-            isContingency: true,
+            wasSuspended: false,
             reason: `Contingencia ${contingencyRule.fase} activa, pero tu terminación (${lastDigit}) no tiene restricción.`,
           };
         }
       }
 
-      // 2. Reglas ordinarias
+      // 2. Reglas ordinarias (operación normal o tras suspensión de contingencia)
       if (['0', '00', '0/00'].includes(hol)) {
-        return { valid: true, canCirculate: true, reason: 'Sin restricciones aplicables (holograma 0/00).' };
+        return {
+          valid: true,
+          canCirculate: true,
+          wasSuspended,
+          reason: wasSuspended
+            ? 'La CAMe suspendió la contingencia ambiental. Se restablece la operación ordinaria y tu vehículo sí circula.'
+            : 'Sin restricciones aplicables (holograma 0/00).',
+        };
       }
 
       if (dow === 0) {
-        return { valid: true, canCirculate: true, reason: 'Los domingos no aplica el programa Hoy No Circula.' };
+        return {
+          valid: true,
+          canCirculate: true,
+          wasSuspended,
+          reason: wasSuspended
+            ? 'Contingencia suspendida. Los domingos no aplica el programa Hoy No Circula.'
+            : 'Los domingos no aplica el programa Hoy No Circula.',
+        };
       }
 
       if (dow === 6) {
         if (hol === '2') {
-          return { valid: true, canCirculate: false, reason: 'Holograma 2 descansa todos los sábados.' };
+          return {
+            valid: true,
+            canCirculate: false,
+            wasSuspended,
+            reason: wasSuspended
+              ? 'Contingencia suspendida, pero hoy aplica el descanso sabatino ordinario para holograma 2.'
+              : 'Holograma 2 descansa todos los sábados.',
+          };
         }
         if (hol === '1') {
           const weekOfMonth = Math.ceil(getDayOfMonthFromIso(isoDate) / 7);
@@ -347,9 +392,24 @@
           const rests =
             (isOdd && (weekOfMonth === 1 || weekOfMonth === 3)) ||
             (!isOdd && (weekOfMonth === 2 || weekOfMonth === 4));
-          return rests
-            ? { valid: true, canCirculate: false, reason: `Sábado #${weekOfMonth}: descansa holograma 1 terminación ${isOdd ? 'impar' : 'par'}.` }
-            : { valid: true, canCirculate: true, reason: `Este sábado sí circula tu holograma 1 terminación ${lastDigit}.` };
+          if (rests) {
+            return {
+              valid: true,
+              canCirculate: false,
+              wasSuspended,
+              reason: wasSuspended
+                ? `Contingencia suspendida, pero hoy aplica descanso ordinario de sábado #${weekOfMonth} (terminación ${isOdd ? 'impar' : 'par'}).`
+                : `Sábado #${weekOfMonth}: descansa holograma 1 terminación ${isOdd ? 'impar' : 'par'}.`,
+            };
+          }
+          return {
+            valid: true,
+            canCirculate: true,
+            wasSuspended,
+            reason: wasSuspended
+              ? 'Contingencia suspendida. Este sábado sí circula tu holograma 1.'
+              : `Este sábado sí circula tu holograma 1 terminación ${lastDigit}.`,
+          };
         }
       }
 
@@ -357,11 +417,38 @@
         return {
           valid: true,
           canCirculate: false,
-          reason: `Descanso semanal ordinario para terminación ${lastDigit}.`,
+          wasSuspended,
+          reason: wasSuspended
+            ? `Contingencia suspendida, pero hoy aplica tu descanso semanal ordinario (terminación ${lastDigit}).`
+            : `Descanso semanal ordinario para terminación ${lastDigit}.`,
         };
       }
 
-      return { valid: true, canCirculate: true, reason: 'Sin restricciones aplicables.' };
+      return {
+        valid: true,
+        canCirculate: true,
+        wasSuspended,
+        reason: wasSuspended
+          ? 'La CAMe suspendió la contingencia ambiental. Se restablece la operación ordinaria y hoy sí circulas.'
+          : 'Sin restricciones aplicables.',
+      };
+    }
+
+    function showInAppToast(type, title, body) {
+      const toast = document.getElementById('alertToast');
+      const titleEl = document.getElementById('alertToastTitle');
+      const bodyEl = document.getElementById('alertToastBody');
+
+      toast.classList.remove('hidden');
+      if (type === 'suspension') {
+        toast.className =
+          'rounded-2xl border border-emerald-500/70 bg-emerald-950/90 p-3.5 text-xs space-y-1 shadow-lg text-emerald-100';
+      } else {
+        toast.className =
+          'rounded-2xl border border-amber-500/70 bg-amber-950/90 p-3.5 text-xs space-y-1 shadow-lg text-amber-100';
+      }
+      titleEl.textContent = title;
+      bodyEl.textContent = body;
     }
 
     function renderUI() {
@@ -371,8 +458,10 @@
 
       const todayRule = state.came.restriccionesPorFecha[todayIso] || null;
       const tomorrowRule = state.came.restriccionesPorFecha[tomorrowIso] || null;
+      const isSuspendedToday = Boolean(state.came.suspendidaHoy || todayRule?.suspendida);
 
-      const todayEval = evaluateForDate(todayIso, lastDigit, state.hologram, todayRule);
+      const effectiveTodayRule = todayRule || (isSuspendedToday ? { activa: false, suspendida: true } : null);
+      const todayEval = evaluateForDate(todayIso, lastDigit, state.hologram, effectiveTodayRule);
 
       // Ficha de engomado
       const stickerSwatch = document.getElementById('stickerSwatch');
@@ -410,7 +499,11 @@
         icon.className = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold bg-emerald-500 text-slate-950';
         icon.textContent = '✓';
         eyebrow.className = 'text-[11px] font-bold uppercase tracking-wider text-emerald-400';
-        eyebrow.textContent = todayRule?.activa ? 'HOY • CONTINGENCIA ACTIVA' : 'ESTADO PARA HOY';
+        eyebrow.textContent = todayEval.wasSuspended
+          ? 'CONTINGENCIA SUSPENDIDA • YA CIRCULAS'
+          : todayRule?.activa
+          ? 'HOY • CONTINGENCIA ACTIVA'
+          : 'ESTADO PARA HOY';
         title.textContent = 'HOY SÍ CIRCULAS';
         reason.textContent = todayEval.reason;
       } else {
@@ -418,7 +511,11 @@
         icon.className = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold bg-rose-500 text-white';
         icon.textContent = '✕';
         eyebrow.className = 'text-[11px] font-bold uppercase tracking-wider text-rose-300';
-        eyebrow.textContent = todayRule?.activa ? 'ALERTA • DOBLE HOY NO CIRCULA' : 'ESTADO PARA HOY';
+        eyebrow.textContent = todayEval.wasSuspended
+          ? 'CONTINGENCIA SUSPENDIDA • DESCANSO ORDINARIO'
+          : todayRule?.activa
+          ? 'ALERTA • DOBLE HOY NO CIRCULA'
+          : 'ESTADO PARA HOY';
         title.textContent = 'HOY NO CIRCULAS';
         reason.textContent = todayEval.reason;
       }
@@ -428,7 +525,7 @@
       const tomorrowTitle = document.getElementById('tomorrowTitle');
       const tomorrowReason = document.getElementById('tomorrowReason');
 
-      if (todayEval.valid && tomorrowRule && tomorrowRule.activa) {
+      if (todayEval.valid && tomorrowRule && tomorrowRule.activa && !isSuspendedToday) {
         const tomorrowEval = evaluateForDate(tomorrowIso, lastDigit, state.hologram, tomorrowRule);
         tomorrowBanner.classList.remove('hidden');
         if (!tomorrowEval.canCirculate) {
@@ -453,11 +550,16 @@
       const cameMessage = document.getElementById('cameMessage');
       const cameMeta = document.getElementById('cameMeta');
 
-      if (todayRule?.activa || tomorrowRule?.activa) {
+      if (todayRule?.activa || (tomorrowRule?.activa && !isSuspendedToday)) {
         badge.className =
           'inline-flex items-center gap-1.5 rounded-full bg-amber-950/90 border border-amber-600/70 px-3 py-1 text-xs font-semibold text-amber-300';
         dot.className = 'h-2 w-2 rounded-full bg-amber-400 animate-pulse';
         badgeText.textContent = 'Contingencia Activa';
+      } else if (isSuspendedToday) {
+        badge.className =
+          'inline-flex items-center gap-1.5 rounded-full bg-sky-950/90 border border-sky-600/70 px-3 py-1 text-xs font-semibold text-sky-300';
+        dot.className = 'h-2 w-2 rounded-full bg-sky-400';
+        badgeText.textContent = 'Contingencia Suspendida';
       } else {
         badge.className =
           'inline-flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-800/60 px-3 py-1 text-xs font-medium text-emerald-300';
@@ -477,8 +579,7 @@
       updateNotifyButtonLabel();
     }
 
-    function maybeTriggerContingencyNotification() {
-      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    function evaluateAndNotifyEvents() {
       const lastDigit = extractLastDigit(state.plate);
       if (lastDigit === null) return;
 
@@ -486,7 +587,34 @@
       const tomorrowIso = getCdmxIsoDate(1);
       const todayRule = state.came.restriccionesPorFecha[todayIso];
       const tomorrowRule = state.came.restriccionesPorFecha[tomorrowIso];
+      const isSuspendedToday = Boolean(state.came.suspendidaHoy || todayRule?.suspendida);
 
+      // 1. Notificación cuando se SUSPENDE la contingencia ambiental
+      if (isSuspendedToday) {
+        const suspensionKey =
+          state.came.suspensionId || todayRule?.suspensionId || `${todayIso}_suspendida`;
+        const fullKey = `${suspensionKey}_${state.plate}_${state.hologram}`;
+
+        if (localStorage.getItem(NOTIFIED_SUSPENSION_KEY) !== fullKey) {
+          localStorage.setItem(NOTIFIED_SUSPENSION_KEY, fullKey);
+          const evalAfterSuspension = evaluateForDate(todayIso, lastDigit, state.hologram, {
+            activa: false,
+            suspendida: true,
+          });
+          const title = evalAfterSuspension.canCirculate
+            ? `✅ Contingencia suspendida: YA CIRCULAS (${state.plate.toUpperCase()})`
+            : `ℹ️ Contingencia suspendida (${state.plate.toUpperCase()})`;
+
+          showInAppToast('suspension', title, evalAfterSuspension.reason);
+
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(title, { body: evalAfterSuspension.reason });
+          }
+        }
+        return;
+      }
+
+      // 2. Notificación cuando se ACTIVA una contingencia que restringe el vehículo
       const checks = [
         { iso: todayIso, label: 'HOY', rule: todayRule },
         { iso: tomorrowIso, label: 'MAÑANA', rule: tomorrowRule },
@@ -499,9 +627,12 @@
           const eventKey = `${item.iso}_${state.plate}_${state.hologram}`;
           if (localStorage.getItem(NOTIFIED_EVENT_KEY) !== eventKey) {
             localStorage.setItem(NOTIFIED_EVENT_KEY, eventKey);
-            new Notification(`⚠️ ${item.label} NO CIRCULAS (${state.plate.toUpperCase()})`, {
-              body: result.reason,
-            });
+            const title = `⚠️ ${item.label} NO CIRCULAS (${state.plate.toUpperCase()})`;
+            showInAppToast('activation', title, result.reason);
+
+            if ('Notification' in window && Notification.permission === 'granted') {
+              new Notification(title, { body: result.reason });
+            }
           }
           break;
         }
@@ -528,11 +659,34 @@
       btn.disabled = true;
       btn.textContent = 'Consultando CAMe...';
       try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('test') === 'suspension') {
+          const todayIso = getCdmxIsoDate(0);
+          state.came = normalizeCameResponse({
+            ok: true,
+            contingenciaActiva: false,
+            suspendidaHoy: true,
+            suspensionId: `${todayIso}_suspendida_prueba_${Date.now()}`,
+            fase: 'Suspendida',
+            hoyIso: todayIso,
+            mananaIso: getCdmxIsoDate(1),
+            restriccionesPorFecha: {
+              [todayIso]: { activa: false, suspendida: true, suspensionId: `${todayIso}_suspendida_prueba` },
+            },
+            mensaje:
+              'Contingencia Ambiental suspendida por la CAMe. Se reanuda la operación ordinaria del programa Hoy No Circula.',
+            verificadoEn: new Date().toISOString(),
+          });
+          renderUI();
+          evaluateAndNotifyEvents();
+          return;
+        }
+
         const res = await fetch('/api/came', { cache: 'no-store' });
         const raw = await res.json();
         state.came = normalizeCameResponse(raw);
         renderUI();
-        maybeTriggerContingencyNotification();
+        evaluateAndNotifyEvents();
       } catch {
         renderUI();
       } finally {
@@ -561,7 +715,7 @@
         JSON.stringify({ plate: state.plate, hologram: state.hologram })
       );
       renderUI();
-      maybeTriggerContingencyNotification();
+      evaluateAndNotifyEvents();
     });
 
     document.getElementById('refreshCameBtn').addEventListener('click', fetchCameStatus);
@@ -570,16 +724,22 @@
       if (!('Notification' in window)) return;
       await Notification.requestPermission();
       updateNotifyButtonLabel();
-      maybeTriggerContingencyNotification();
+      evaluateAndNotifyEvents();
+    });
+
+    document.getElementById('closeToastBtn').addEventListener('click', () => {
+      document.getElementById('alertToast').classList.add('hidden');
     });
 
     document.getElementById('clearDataBtn').addEventListener('click', () => {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(NOTIFIED_EVENT_KEY);
+      localStorage.removeItem(NOTIFIED_SUSPENSION_KEY);
       state.plate = '';
       state.hologram = '0/00';
       document.getElementById('plateInput').value = '';
       document.getElementById('hologramSelect').value = '0/00';
+      document.getElementById('alertToast').classList.add('hidden');
       renderUI();
     });
 
