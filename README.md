@@ -107,4 +107,4 @@ El servidor responderá con `{"ok":true,"isTest":true,...,"sent":1}` y el teléf
 
 ## 📄 Licencia
 
-Proyecto de código abierto disponible bajo la licencia **MIT**.
+Proyecto de código abierto disponible bajo la licencia **GNU General Public License v3.0 (GPL-3.0)**.
