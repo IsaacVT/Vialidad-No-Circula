@@ -81,7 +81,9 @@ function evaluateVehicleForDate(isoDate, lastDigit, hologram, rule) {
   const hol = String(hologram || '').toLowerCase();
   const ordinaryDigits = ORDINARY_BY_DOW[dow] || [];
 
-  if (hol === 'exento') return { canCirculate: true };
+  if (hol === 'exento') {
+    return { canCirculate: true, reason: 'Vehículo exento de restricciones.' };
+  }
 
   if (rule && rule.activa) {
     if (['0', '00', '0/00'].includes(hol)) {
@@ -89,31 +91,69 @@ function evaluateVehicleForDate(isoDate, lastDigit, hologram, rule) {
         Array.isArray(rule.hologramas0y00) && rule.hologramas0y00.length > 0
           ? rule.hologramas0y00.map(Number)
           : ordinaryDigits;
-      return { canCirculate: !restricted00.includes(lastDigit) };
+      const blocked = restricted00.includes(lastDigit);
+      return {
+        canCirculate: !blocked,
+        reason: blocked
+          ? `Contingencia ${rule.fase}: suspenden circulación holograma 0/00 terminación ${restricted00.join(' u ')}.`
+          : '',
+      };
     }
-    if (hol === '2') return { canCirculate: false };
+    if (hol === '2') {
+      return {
+        canCirculate: false,
+        reason: `Contingencia ${rule.fase}: holograma 2 suspende circulación de 5:00 a 22:00 h.`,
+      };
+    }
     if (hol === '1') {
       const restricted1 =
         Array.isArray(rule.holograma1) && rule.holograma1.length > 0
           ? rule.holograma1.map(Number)
           : ordinaryDigits;
-      return { canCirculate: !(restricted1.includes(lastDigit) || dow === 6) };
+      const blocked = restricted1.includes(lastDigit) || dow === 6;
+      return {
+        canCirculate: !blocked,
+        reason: blocked
+          ? `Contingencia ${rule.fase}: suspenden circulación holograma 1 terminación ${restricted1.join(', ')}.`
+          : '',
+      };
     }
   }
 
-  if (['0', '00', '0/00'].includes(hol) || dow === 0) return { canCirculate: true };
+  // Reglas ordinarias (entre semana y sabatino)
+  if (['0', '00', '0/00'].includes(hol) || dow === 0) {
+    return { canCirculate: true, reason: '' };
+  }
+
   if (dow === 6) {
-    if (hol === '2') return { canCirculate: false };
+    if (hol === '2') {
+      return {
+        canCirculate: false,
+        reason: 'Programa Hoy No Circula Sabatino: holograma 2 descansa todos los sábados de 5:00 a 22:00 h.',
+      };
+    }
     if (hol === '1') {
       const weekOfMonth = Math.ceil(getDayOfMonthFromIso(isoDate) / 7);
       const isOdd = lastDigit % 2 !== 0;
       const rests =
         (isOdd && (weekOfMonth === 1 || weekOfMonth === 3)) ||
         (!isOdd && (weekOfMonth === 2 || weekOfMonth === 4));
-      return { canCirculate: !rests };
+      return {
+        canCirculate: !rests,
+        reason: rests
+          ? `Hoy No Circula Sabatino (${weekOfMonth}° sábado del mes): descansa holograma 1 terminación ${isOdd ? 'impar' : 'par'} de 5:00 a 22:00 h.`
+          : '',
+      };
     }
   }
-  return { canCirculate: !ordinaryDigits.includes(lastDigit) };
+
+  const ordinaryRest = ordinaryDigits.includes(lastDigit);
+  return {
+    canCirculate: !ordinaryRest,
+    reason: ordinaryRest
+      ? `Programa Hoy No Circula ordinario: tu holograma ${hologram} con terminación ${lastDigit} descansa de 5:00 a 22:00 h.`
+      : '',
+  };
 }
 
 self.addEventListener('push', (event) => {
@@ -131,12 +171,12 @@ self.addEventListener('push', (event) => {
       const vehicle = await readIdb('vehicle');
       if (!vehicle || !vehicle.plate) return;
 
-      // Modo de prueba forzada (?force=1)
+      // 1. Modo de prueba forzada (?force=1)
       if (payload.isTest) {
         await self.registration.showNotification(
           `🔔 [PRUEBA] Alertas activas (${vehicle.plate})`,
           {
-            body: `Conexión push verificada con la app cerrada. Tu placa ${vehicle.plate} (Hol. ${vehicle.hologram}) está protegida.`,
+            body: `Conexión push verificada con la app cerrada. Placa ${vehicle.plate} (Hol. ${vehicle.hologram}) • Recordatorio ordinario: ${vehicle.notifyOrdinary ? 'Activado' : 'Desactivado'}.`,
             tag: `test_${Date.now()}`,
             renotify: true,
           }
@@ -147,15 +187,49 @@ self.addEventListener('push', (event) => {
       const lastDigit = extractLastDigit(vehicle.plate);
       if (lastDigit === null) return;
 
+      const byDate = payload.restriccionesPorFecha || {};
+      const todayRule = byDate[payload.hoyIso] || null;
+      const tomorrowRule = byDate[payload.mananaIso] || null;
+
+      // 2. Pulso diario de verificación ordinaria (si el usuario activó el interruptor)
+      if (payload.type === 'ORDINARY_CHECK') {
+        if (!vehicle.notifyOrdinary) return;
+
+        const targetIso = payload.slot === 'pm' ? payload.mananaIso : payload.hoyIso;
+        const targetLabel = payload.slot === 'pm' ? 'MAÑANA' : 'HOY';
+        const targetRule = byDate[targetIso] || null;
+
+        const dedupKey = `ordinary_${targetIso}_${vehicle.plate}_${vehicle.hologram}`;
+        const lastNotified = await readIdb('lastPushKey');
+        if (lastNotified === dedupKey) return;
+
+        const evalResult = evaluateVehicleForDate(
+          targetIso,
+          lastDigit,
+          vehicle.hologram,
+          targetRule
+        );
+
+        if (!evalResult.canCirculate) {
+          await writeIdb('lastPushKey', dedupKey);
+          await self.registration.showNotification(
+            `📅 ${targetLabel} NO CIRCULAS (${vehicle.plate})`,
+            {
+              body: evalResult.reason,
+              tag: dedupKey,
+              renotify: true,
+            }
+          );
+        }
+        return;
+      }
+
+      // 3. Eventos extraordinarios de la CAMe (Activación o Suspensión)
       const dedupKey = `${payload.eventId}_${vehicle.plate}_${vehicle.hologram}`;
       const lastNotified = await readIdb('lastPushKey');
       if (lastNotified === dedupKey) return;
 
-      const byDate = payload.restriccionesPorFecha || {};
-      const todayRule = byDate[payload.hoyIso] || null;
-      const tomorrowRule = byDate[payload.mananaIso] || null;
       const isSuspended = Boolean(payload.suspendidaHoy || todayRule?.suspendida);
-
       let notificationTitle = '';
       let notificationBody = '';
 
@@ -185,7 +259,7 @@ self.addEventListener('push', (event) => {
           if (!res.canCirculate) {
             await writeIdb('lastPushKey', dedupKey);
             notificationTitle = `⚠️ ${item.label} NO CIRCULAS (${vehicle.plate})`;
-            notificationBody = `Contingencia ${item.rule.fase || payload.fase}: tu holograma ${vehicle.hologram} con terminación ${lastDigit} suspende circulación de 5:00 a 22:00 h.`;
+            notificationBody = res.reason;
             break;
           }
         }
