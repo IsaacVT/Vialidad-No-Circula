@@ -26,12 +26,12 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const sub = body.subscription;
+    const includeOrdinary = body.includeOrdinary === true;
 
     if (!isValidPushSubscription(sub)) {
       return res.status(400).json({ ok: false, error: 'Suscripción Push inválida.' });
     }
 
-    // Guarda únicamente los campos estándar W3C; descarta cualquier otro campo enviado
     const cleanSubscription = {
       endpoint: sub.endpoint,
       expirationTime: sub.expirationTime ?? null,
@@ -41,8 +41,8 @@ export default async function handler(req, res) {
       },
     };
 
-    await savePushSubscription(cleanSubscription);
-    return res.status(200).json({ ok: true });
+    await savePushSubscription(cleanSubscription, includeOrdinary);
+    return res.status(200).json({ ok: true, includeOrdinary });
   }
 
   if (req.method === 'DELETE') {
