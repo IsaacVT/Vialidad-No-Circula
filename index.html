@@ -176,7 +176,6 @@
     const STORAGE_KEY = 'hnc_private_vehicle_v2';
     const NOTIFIED_EVENT_KEY = 'hnc_last_notified_event';
     const NOTIFIED_SUSPENSION_KEY = 'hnc_last_notified_suspension';
-
     const DB_NAME = 'hnc_sw_db';
     const DB_VERSION = 1;
     const STORE_NAME = 'vehicle_store';
@@ -784,6 +783,7 @@
         return;
       }
 
+      // 2. Notificación cuando se ACTIVA una contingencia que restringe el vehículo
       const checks = [
         { iso: todayIso, label: 'HOY', rule: todayRule },
         { iso: tomorrowIso, label: 'MAÑANA', rule: tomorrowRule },
@@ -808,6 +808,29 @@
       btn.disabled = true;
       btn.textContent = 'Consultando CAMe...';
       try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('test') === 'suspension') {
+          const todayIso = getCdmxIsoDate(0);
+          state.came = normalizeCameResponse({
+            ok: true,
+            contingenciaActiva: false,
+            suspendidaHoy: true,
+            suspensionId: `${todayIso}_suspendida_prueba_${Date.now()}`,
+            fase: 'Suspendida',
+            hoyIso: todayIso,
+            mananaIso: getCdmxIsoDate(1),
+            restriccionesPorFecha: {
+              [todayIso]: { activa: false, suspendida: true, suspensionId: `${todayIso}_suspendida_prueba` },
+            },
+            mensaje:
+              'Contingencia Ambiental suspendida por la CAMe. Se reanuda la operación ordinaria del programa Hoy No Circula.',
+            verificadoEn: new Date().toISOString(),
+          });
+          renderUI();
+          evaluateAndNotifyEvents();
+          return;
+        }
+
         const res = await fetch('/api/came', { cache: 'no-store' });
         const raw = await res.json();
         state.came = normalizeCameResponse(raw);
