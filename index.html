@@ -90,7 +90,7 @@
         </div>
       </div>
 
-      <!-- Aviso preventivo para MAÑANA -->
+      <!-- Aviso preventivo para MAÑANA (contingencia o descanso ordinario opcional) -->
       <div id="tomorrowBanner" class="hidden rounded-xl border px-3.5 py-2.5 text-xs space-y-1">
         <p id="tomorrowTitle" class="font-bold uppercase tracking-wide"></p>
         <p id="tomorrowReason" class="leading-relaxed"></p>
@@ -133,7 +133,7 @@
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-bold text-white">Monitor CAMe y Alertas</h3>
-          <p class="text-xs text-slate-400">Notificaciones en segundo plano</p>
+          <p class="text-xs text-slate-400">Notificaciones push anónimas en segundo plano</p>
         </div>
         <span id="cameBadge" class="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-800/60 px-3 py-1 text-xs font-medium text-emerald-300">
           <span id="cameDot" class="h-2 w-2 rounded-full bg-emerald-400"></span>
@@ -146,6 +146,25 @@
         <p id="cameMessage" class="text-sm font-semibold text-slate-100">Verificando comunicados oficiales...</p>
         <p id="cameMeta" class="text-[11px] text-slate-400">Fuente: CAMe (gob.mx/comisionambiental)</p>
       </div>
+
+      <!-- Interruptor opcional para alertas de descanso ordinario -->
+      <label
+        for="ordinaryAlertToggle"
+        class="flex items-center justify-between gap-3 rounded-xl bg-slate-950/90 border border-slate-800 px-3.5 py-3 cursor-pointer select-none"
+      >
+        <div class="space-y-0.5">
+          <p class="text-xs font-semibold text-slate-100">
+            Alertar también por descanso ordinario
+          </p>
+          <p id="ordinaryToggleHint" class="text-[11px] text-slate-400 leading-snug">
+            Te avisa si hoy o mañana descansas por calendario semanal o sabatino (además de contingencias).
+          </p>
+        </div>
+        <div class="relative inline-flex items-center shrink-0">
+          <input id="ordinaryAlertToggle" type="checkbox" class="sr-only peer" />
+          <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </div>
+      </label>
 
       <div class="grid grid-cols-1 gap-2">
         <button
@@ -160,7 +179,7 @@
           type="button"
           class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] transition py-2.5 text-sm font-semibold text-white shadow"
         >
-          🔔 Activar alertas
+          🔔 Activar alertas con la app cerrada
         </button>
       </div>
 
@@ -182,7 +201,7 @@
         📲 Instalar en mi celular como App
       </summary>
       <div class="mt-3 space-y-2 text-slate-400 leading-relaxed">
-        <p><strong class="text-slate-200">iPhone (Safari):</strong> Toca <em>Compartir</em> (cuadro con flecha hacia arriba) y selecciona <em>Agregar a pantalla de inicio</em>. Ábrela desde el ícono nuevo para activar las alertas incluso con la app cerrada.</p>
+        <p><strong class="text-slate-200">iPhone (Safari):</strong> Toca <em>Compartir</em> (cuadro con flecha hacia arriba) y selecciona <em>Agregar a pantalla de inicio</em>. Ábrela desde el ícono nuevo para activar las alertas con la app cerrada.</p>
         <p><strong class="text-slate-200">Android (Chrome):</strong> Toca el menú de tres puntos (⋮) y selecciona <em>Instalar aplicación</em> o <em>Agregar a pantalla principal</em>.</p>
       </div>
     </details>
@@ -192,6 +211,7 @@
     const STORAGE_KEY = 'hnc_private_vehicle_v2';
     const NOTIFIED_EVENT_KEY = 'hnc_last_notified_event';
     const NOTIFIED_SUSPENSION_KEY = 'hnc_last_notified_suspension';
+    const NOTIFIED_ORDINARY_KEY = 'hnc_last_notified_ordinary';
 
     const DB_NAME = 'hnc_sw_db';
     const DB_VERSION = 1;
@@ -254,6 +274,7 @@
     const state = {
       plate: '',
       hologram: '0/00',
+      notifyOrdinary: false,
       swRegistration: null,
       pushSubscribed: false,
       came: {
@@ -285,13 +306,16 @@
       });
     }
 
-    async function syncVehicleToIndexedDb(plate, hologram) {
+    async function syncVehicleToIndexedDb(plate, hologram, notifyOrdinary) {
       try {
         const db = await openSwDb();
         await new Promise((resolve) => {
           const tx = db.transaction(STORE_NAME, 'readwrite');
           if (plate) {
-            tx.objectStore(STORE_NAME).put({ plate, hologram }, 'vehicle');
+            tx.objectStore(STORE_NAME).put(
+              { plate, hologram, notifyOrdinary: Boolean(notifyOrdinary) },
+              'vehicle'
+            );
           } else {
             tx.objectStore(STORE_NAME).delete('vehicle');
             tx.objectStore(STORE_NAME).delete('lastPushKey');
@@ -300,6 +324,17 @@
           tx.onerror = () => resolve();
         });
       } catch {}
+    }
+
+    function persistLocalSettings() {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          plate: state.plate,
+          hologram: state.hologram,
+          notifyOrdinary: state.notifyOrdinary,
+        })
+      );
     }
 
     function urlBase64ToUint8Array(base64String) {
@@ -322,6 +357,18 @@
       return isIos && !isStandalone;
     }
 
+    async function syncSubscriptionPreferenceWithServer(subscription) {
+      if (!subscription) return;
+      await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription,
+          includeOrdinary: state.notifyOrdinary,
+        }),
+      });
+    }
+
     async function initServiceWorkerAndPush() {
       if (!('serviceWorker' in navigator)) {
         updatePushUI('unsupported');
@@ -334,6 +381,9 @@
           const sub = await reg.pushManager.getSubscription();
           state.pushSubscribed = Boolean(sub);
           updatePushUI(state.pushSubscribed ? 'subscribed' : 'ready');
+          if (sub) {
+            syncSubscriptionPreferenceWithServer(sub).catch(() => {});
+          }
         } else {
           updatePushUI(isIosBrowserNotStandalone() ? 'ios-install-required' : 'unsupported');
         }
@@ -350,7 +400,7 @@
         btn.textContent = '📲 Instala la app en inicio para activar alertas';
         btn.className = 'w-full rounded-xl bg-amber-600/90 py-2.5 text-sm font-semibold text-white';
         hint.textContent =
-          'En iPhone: toca Compartir → "Agregar a pantalla de inicio" y abre la app desde tu pantalla para activar alertas incluso con la app cerrada.';
+          'En iPhone: toca Compartir → "Agregar a pantalla de inicio" y abre la app desde tu pantalla para activar alertas con la app cerrada.';
         return;
       }
       if (mode === 'unsupported') {
@@ -360,15 +410,15 @@
         return;
       }
       if (mode === 'subscribed') {
-        btn.textContent = '✅ Alertas ACTIVAS (Tocar para pausar)';
+        btn.textContent = '✅ Alertas con app cerrada ACTIVAS (Tocar para pausar)';
         btn.className =
           'w-full rounded-xl bg-emerald-700/80 hover:bg-emerald-700 border border-emerald-500/50 transition py-2.5 text-sm font-semibold text-white';
         hint.textContent =
           customHint ||
-          'Recibirás notificaciones push aunque cierres la app. Tu placa NUNCA sale de este dispositivo.';
+          'Recibirás notificaciones push aunque cierres la app. Tu placa nunca sale de este dispositivo.';
         return;
       }
-      btn.textContent = '🔔 Activar alertas';
+      btn.textContent = '🔔 Activar alertas con la app cerrada';
       btn.className =
         'w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] transition py-2.5 text-sm font-semibold text-white shadow';
       hint.textContent =
@@ -400,7 +450,7 @@
           });
           await existingSub.unsubscribe();
           state.pushSubscribed = false;
-          updatePushUI('ready', 'Alertas pausadas en este dispositivo.');
+          updatePushUI('ready', 'Alertas en segundo plano pausadas en este dispositivo.');
           return;
         }
 
@@ -430,12 +480,15 @@
         const subRes = await fetch('/api/subscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ subscription }),
+          body: JSON.stringify({
+            subscription,
+            includeOrdinary: state.notifyOrdinary,
+          }),
         });
 
         if (!subRes.ok) throw new Error('Error al registrar suscripción');
 
-        await syncVehicleToIndexedDb(state.plate, state.hologram);
+        await syncVehicleToIndexedDb(state.plate, state.hologram, state.notifyOrdinary);
         state.pushSubscribed = true;
         updatePushUI('subscribed');
       } catch {
@@ -471,7 +524,6 @@
       return digits ? Number(digits[digits.length - 1]) : null;
     }
 
-    // Regla pura de operación ordinaria para cualquier fecha en CDMX/Edomex
     function getOrdinaryDayRule(isoDate) {
       const dow = getDowFromIso(isoDate);
 
@@ -557,7 +609,7 @@
       const wasSuspended = Boolean(contingencyRule && contingencyRule.suspendida && !contingencyRule.activa);
 
       if (lastDigit === null) {
-        return { valid: false, canCirculate: true, wasSuspended, reason: 'Ingresa una placa con al menos un dígito.' };
+        return { valid: false, canCirculate: true, wasSuspended, isContingencyRest: false, reason: 'Ingresa una placa con al menos un dígito.' };
       }
 
       if (hol === 'exento') {
@@ -565,6 +617,7 @@
           valid: true,
           canCirculate: true,
           wasSuspended,
+          isContingencyRest: false,
           reason: wasSuspended
             ? 'Contingencia suspendida. Tu vehículo exento circula sin restricciones.'
             : 'Vehículo exento de restricciones.',
@@ -586,6 +639,7 @@
               valid: true,
               canCirculate: false,
               wasSuspended: false,
+              isContingencyRest: true,
               reason: `Contingencia ${contingencyRule.fase}: suspenden circulación holograma 0 y 00 con terminación ${restricted00.join(' u ')}.`,
             };
           }
@@ -593,6 +647,7 @@
             valid: true,
             canCirculate: true,
             wasSuspended: false,
+            isContingencyRest: false,
             reason: `Contingencia ${contingencyRule.fase} activa, pero tu terminación (${lastDigit}) sí circula.`,
           };
         }
@@ -602,6 +657,7 @@
             valid: true,
             canCirculate: false,
             wasSuspended: false,
+            isContingencyRest: true,
             reason: `Contingencia ${contingencyRule.fase}: holograma 2 suspende circulación de 5:00 a 22:00 h.`,
           };
         }
@@ -616,6 +672,7 @@
               valid: true,
               canCirculate: false,
               wasSuspended: false,
+              isContingencyRest: true,
               reason: `Contingencia ${contingencyRule.fase}: suspenden circulación holograma 1 terminación ${restricted1.join(', ')}.`,
             };
           }
@@ -623,6 +680,7 @@
             valid: true,
             canCirculate: true,
             wasSuspended: false,
+            isContingencyRest: false,
             reason: `Contingencia ${contingencyRule.fase} activa, pero tu terminación (${lastDigit}) no tiene restricción.`,
           };
         }
@@ -633,6 +691,7 @@
           valid: true,
           canCirculate: true,
           wasSuspended,
+          isContingencyRest: false,
           reason: wasSuspended
             ? 'La CAMe suspendió la contingencia ambiental. Se restablece la operación ordinaria y tu vehículo sí circula.'
             : 'Sin restricciones aplicables (holograma 0/00).',
@@ -644,6 +703,7 @@
           valid: true,
           canCirculate: true,
           wasSuspended,
+          isContingencyRest: false,
           reason: wasSuspended
             ? 'Contingencia suspendida. Los domingos no aplica el programa Hoy No Circula.'
             : 'Los domingos no aplica el programa Hoy No Circula.',
@@ -656,9 +716,10 @@
             valid: true,
             canCirculate: false,
             wasSuspended,
+            isContingencyRest: false,
             reason: wasSuspended
               ? 'Contingencia suspendida, pero hoy aplica el descanso sabatino ordinario para holograma 2.'
-              : 'Holograma 2 descansa todos los sábados.',
+              : 'Holograma 2 descansa todos los sábados de 5:00 a 22:00 h.',
           };
         }
         if (hol === '1') {
@@ -672,15 +733,17 @@
               valid: true,
               canCirculate: false,
               wasSuspended,
+              isContingencyRest: false,
               reason: wasSuspended
-                ? `Contingencia suspendida, pero hoy aplica descanso ordinario de sábado #${weekOfMonth}.`
-                : `Sábado #${weekOfMonth}: descansa holograma 1 terminación ${isOdd ? 'impar' : 'par'}.`,
+                ? `Contingencia suspendida, pero aplica descanso ordinario de sábado #${weekOfMonth}.`
+                : `Sábado #${weekOfMonth} del mes: descansa holograma 1 terminación ${isOdd ? 'impar' : 'par'} de 5:00 a 22:00 h.`,
             };
           }
           return {
             valid: true,
             canCirculate: true,
             wasSuspended,
+            isContingencyRest: false,
             reason: wasSuspended
               ? 'Contingencia suspendida. Este sábado sí circula tu holograma 1.'
               : `Este sábado sí circula tu holograma 1 terminación ${lastDigit}.`,
@@ -693,9 +756,10 @@
           valid: true,
           canCirculate: false,
           wasSuspended,
+          isContingencyRest: false,
           reason: wasSuspended
-            ? `Contingencia suspendida, pero hoy aplica tu descanso semanal ordinario (terminación ${lastDigit}).`
-            : `Descanso semanal ordinario para terminación ${lastDigit}.`,
+            ? `Contingencia suspendida, pero aplica tu descanso semanal ordinario (terminación ${lastDigit}).`
+            : `Descanso semanal ordinario para terminación ${lastDigit} (holograma ${hologram}) de 5:00 a 22:00 h.`,
         };
       }
 
@@ -703,6 +767,7 @@
         valid: true,
         canCirculate: true,
         wasSuspended,
+        isContingencyRest: false,
         reason: wasSuspended
           ? 'La CAMe suspendió la contingencia ambiental. Se restablece la operación ordinaria y hoy sí circulas.'
           : 'Sin restricciones aplicables.',
@@ -715,10 +780,16 @@
       const bodyEl = document.getElementById('alertToastBody');
 
       toast.classList.remove('hidden');
-      toast.className =
-        type === 'suspension'
-          ? 'rounded-2xl border border-emerald-500/70 bg-emerald-950/90 p-3.5 text-xs space-y-1 shadow-lg text-emerald-100'
-          : 'rounded-2xl border border-amber-500/70 bg-amber-950/90 p-3.5 text-xs space-y-1 shadow-lg text-amber-100';
+      if (type === 'suspension') {
+        toast.className =
+          'rounded-2xl border border-emerald-500/70 bg-emerald-950/90 p-3.5 text-xs space-y-1 shadow-lg text-emerald-100';
+      } else if (type === 'ordinary') {
+        toast.className =
+          'rounded-2xl border border-sky-500/70 bg-sky-950/90 p-3.5 text-xs space-y-1 shadow-lg text-sky-100';
+      } else {
+        toast.className =
+          'rounded-2xl border border-amber-500/70 bg-amber-950/90 p-3.5 text-xs space-y-1 shadow-lg text-amber-100';
+      }
       titleEl.textContent = title;
       bodyEl.textContent = body;
     }
@@ -749,6 +820,16 @@
         stickerSwatch.className = 'h-8 w-8 rounded-lg bg-slate-700 shrink-0';
         stickerLabel.textContent = '—';
         plateSummary.textContent = '—';
+      }
+
+      // Ayuda contextual del interruptor ordinario según holograma
+      const ordinaryToggleHint = document.getElementById('ordinaryToggleHint');
+      if (['0', '00', '0/00', 'exento'].includes(String(state.hologram).toLowerCase())) {
+        ordinaryToggleHint.textContent =
+          'Con holograma 0/00 o Exento circulas diario en periodo ordinario; solo te avisará si cambias a Hol. 1 o 2.';
+      } else {
+        ordinaryToggleHint.textContent =
+          'Te avisa si hoy o mañana descansas por calendario semanal o sabatino (además de contingencias).';
       }
 
       // Bloque de operación ordinaria del día
@@ -798,18 +879,22 @@
           ? 'CONTINGENCIA SUSPENDIDA • DESCANSO ORDINARIO'
           : todayRule?.activa
           ? 'ALERTA • DOBLE HOY NO CIRCULA'
-          : 'ESTADO PARA HOY';
+          : 'DESCANSO ORDINARIO • HOY';
         title.textContent = 'HOY NO CIRCULAS';
         reason.textContent = todayEval.reason;
       }
 
-      // Aviso preventivo de MAÑANA
+      // Aviso preventivo de MAÑANA (por contingencia activa o descanso ordinario opcional)
       const tomorrowBanner = document.getElementById('tomorrowBanner');
       const tomorrowTitle = document.getElementById('tomorrowTitle');
       const tomorrowReason = document.getElementById('tomorrowReason');
 
-      if (todayEval.valid && tomorrowRule && tomorrowRule.activa && !isSuspendedToday) {
-        const tomorrowEval = evaluateForDate(tomorrowIso, lastDigit, state.hologram, tomorrowRule);
+      const hasTomorrowContingency = Boolean(tomorrowRule && tomorrowRule.activa && !isSuspendedToday);
+      const tomorrowEval = todayEval.valid
+        ? evaluateForDate(tomorrowIso, lastDigit, state.hologram, hasTomorrowContingency ? tomorrowRule : null)
+        : null;
+
+      if (todayEval.valid && hasTomorrowContingency) {
         tomorrowBanner.classList.remove('hidden');
         if (!tomorrowEval.canCirculate) {
           tomorrowBanner.className =
@@ -822,6 +907,12 @@
           tomorrowTitle.textContent = 'ℹ️ AVISO PARA MAÑANA: SÍ CIRCULAS';
           tomorrowReason.textContent = tomorrowEval.reason;
         }
+      } else if (todayEval.valid && state.notifyOrdinary && tomorrowEval && !tomorrowEval.canCirculate) {
+        tomorrowBanner.classList.remove('hidden');
+        tomorrowBanner.className =
+          'rounded-xl border border-sky-500/50 bg-sky-950/50 px-3.5 py-2.5 text-xs space-y-1 text-sky-100';
+        tomorrowTitle.textContent = '📅 RECORDATORIO PARA MAÑANA: NO CIRCULAS';
+        tomorrowReason.textContent = tomorrowEval.reason;
       } else {
         tomorrowBanner.classList.add('hidden');
       }
@@ -870,6 +961,7 @@
       const tomorrowRule = state.came.restriccionesPorFecha[tomorrowIso];
       const isSuspendedToday = Boolean(state.came.suspendidaHoy || todayRule?.suspendida);
 
+      // 1. Aviso de suspensión de contingencia
       if (isSuspendedToday) {
         const suspensionKey =
           state.came.suspensionId || todayRule?.suspensionId || `${todayIso}_suspendida`;
@@ -889,12 +981,13 @@
         return;
       }
 
-      const checks = [
+      // 2. Aviso de contingencia activa (hoy o mañana)
+      const contingencyChecks = [
         { iso: todayIso, label: 'HOY', rule: todayRule },
         { iso: tomorrowIso, label: 'MAÑANA', rule: tomorrowRule },
       ];
 
-      for (const item of checks) {
+      for (const item of contingencyChecks) {
         if (!item.rule || !item.rule.activa) continue;
         const result = evaluateForDate(item.iso, lastDigit, state.hologram, item.rule);
         if (!result.canCirculate) {
@@ -903,7 +996,31 @@
             localStorage.setItem(NOTIFIED_EVENT_KEY, eventKey);
             showInAppToast('activation', `⚠️ ${item.label} NO CIRCULAS (${state.plate.toUpperCase()})`, result.reason);
           }
-          break;
+          return;
+        }
+      }
+
+      // 3. Aviso opcional de descanso ordinario (hoy o mañana) si el interruptor está activo
+      if (state.notifyOrdinary) {
+        const ordinaryChecks = [
+          { iso: todayIso, label: 'HOY' },
+          { iso: tomorrowIso, label: 'MAÑANA' },
+        ];
+
+        for (const item of ordinaryChecks) {
+          const result = evaluateForDate(item.iso, lastDigit, state.hologram, null);
+          if (!result.canCirculate) {
+            const ordKey = `ordinary_${item.iso}_${state.plate}_${state.hologram}`;
+            if (localStorage.getItem(NOTIFIED_ORDINARY_KEY) !== ordKey) {
+              localStorage.setItem(NOTIFIED_ORDINARY_KEY, ordKey);
+              showInAppToast(
+                'ordinary',
+                `📅 ${item.label} NO CIRCULAS (${state.plate.toUpperCase()})`,
+                result.reason
+              );
+            }
+            break;
+          }
         }
       }
     }
@@ -933,20 +1050,37 @@
         const parsed = JSON.parse(raw);
         state.plate = parsed.plate || '';
         state.hologram = parsed.hologram || '0/00';
+        state.notifyOrdinary = Boolean(parsed.notifyOrdinary);
+
         document.getElementById('plateInput').value = state.plate;
         document.getElementById('hologramSelect').value = state.hologram;
-        syncVehicleToIndexedDb(state.plate, state.hologram);
+        document.getElementById('ordinaryAlertToggle').checked = state.notifyOrdinary;
+
+        syncVehicleToIndexedDb(state.plate, state.hologram, state.notifyOrdinary);
       } catch {}
     }
 
     document.getElementById('saveBtn').addEventListener('click', async () => {
       state.plate = document.getElementById('plateInput').value.trim().toUpperCase();
       state.hologram = document.getElementById('hologramSelect').value;
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ plate: state.plate, hologram: state.hologram })
-      );
-      await syncVehicleToIndexedDb(state.plate, state.hologram);
+      persistLocalSettings();
+      await syncVehicleToIndexedDb(state.plate, state.hologram, state.notifyOrdinary);
+      renderUI();
+      evaluateAndNotifyEvents();
+    });
+
+    document.getElementById('ordinaryAlertToggle').addEventListener('change', async (e) => {
+      state.notifyOrdinary = Boolean(e.target.checked);
+      persistLocalSettings();
+      await syncVehicleToIndexedDb(state.plate, state.hologram, state.notifyOrdinary);
+
+      if (state.swRegistration && 'PushManager' in window) {
+        const sub = await state.swRegistration.pushManager.getSubscription();
+        if (sub) {
+          syncSubscriptionPreferenceWithServer(sub).catch(() => {});
+        }
+      }
+
       renderUI();
       evaluateAndNotifyEvents();
     });
@@ -962,7 +1096,8 @@
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(NOTIFIED_EVENT_KEY);
       localStorage.removeItem(NOTIFIED_SUSPENSION_KEY);
-      await syncVehicleToIndexedDb('', '');
+      localStorage.removeItem(NOTIFIED_ORDINARY_KEY);
+      await syncVehicleToIndexedDb('', '', false);
 
       if (state.swRegistration && 'PushManager' in window) {
         const sub = await state.swRegistration.pushManager.getSubscription();
@@ -978,9 +1113,11 @@
 
       state.plate = '';
       state.hologram = '0/00';
+      state.notifyOrdinary = false;
       state.pushSubscribed = false;
       document.getElementById('plateInput').value = '';
       document.getElementById('hologramSelect').value = '0/00';
+      document.getElementById('ordinaryAlertToggle').checked = false;
       document.getElementById('alertToast').classList.add('hidden');
       updatePushUI('ready');
       renderUI();
