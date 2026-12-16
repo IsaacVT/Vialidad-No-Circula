@@ -77,7 +77,7 @@
       </button>
     </section>
 
-    <!-- Tarjeta principal: Dictamen de HOY -->
+    <!-- Tarjeta principal: Dictamen de HOY + Operación Ordinaria -->
     <section id="statusCard" class="rounded-2xl border p-4 space-y-3 transition-colors bg-slate-900 border-slate-800">
       <div class="flex items-start gap-3">
         <div id="statusIcon" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold bg-slate-800 text-slate-200">
@@ -96,12 +96,12 @@
         <p id="tomorrowReason" class="leading-relaxed"></p>
       </div>
 
-      <!-- Ficha de engomado -->
+      <!-- Ficha de engomado del vehículo -->
       <div class="flex items-center justify-between rounded-xl bg-slate-950/70 border border-slate-800/80 px-3.5 py-2.5">
         <div class="flex items-center gap-3">
           <span id="stickerSwatch" class="h-8 w-8 rounded-lg bg-slate-700 shrink-0"></span>
           <div>
-            <p class="text-[11px] text-slate-400">Engomado correspondiente</p>
+            <p class="text-[11px] text-slate-400">Tu engomado</p>
             <p id="stickerLabel" class="text-sm font-bold text-white">—</p>
           </div>
         </div>
@@ -109,6 +109,22 @@
           <p class="text-[11px] text-slate-400">Placa / Hol.</p>
           <p id="plateSummary" class="text-sm font-bold text-white">—</p>
         </div>
+      </div>
+
+      <!-- Operación ordinaria del día -->
+      <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 px-3.5 py-2.5 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="ordinaryDayHeader" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Operación ordinaria de hoy
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200">
+            <span id="ordinaryStickerDot" class="h-2.5 w-2.5 rounded-full bg-slate-500"></span>
+            <span id="ordinaryStickerTitle">—</span>
+          </span>
+        </div>
+        <p id="ordinaryRuleDetail" class="text-xs text-slate-300 leading-relaxed">
+          Calculando calendario ordinario...
+        </p>
       </div>
     </section>
 
@@ -176,6 +192,7 @@
     const STORAGE_KEY = 'hnc_private_vehicle_v2';
     const NOTIFIED_EVENT_KEY = 'hnc_last_notified_event';
     const NOTIFIED_SUSPENSION_KEY = 'hnc_last_notified_suspension';
+
     const DB_NAME = 'hnc_sw_db';
     const DB_VERSION = 1;
     const STORE_NAME = 'vehicle_store';
@@ -201,6 +218,39 @@
       5: [9, 0],
     };
 
+    const WEEKDAY_ORDINARY_CATALOG = {
+      1: {
+        dayName: 'Lunes',
+        stickerBadge: 'Amarillo (5 y 6)',
+        dotClass: 'bg-amber-400',
+        detail: 'No circulan engomado Amarillo, terminación 5 y 6 (Holograma 1 y 2) de 5:00 a 22:00 h.',
+      },
+      2: {
+        dayName: 'Martes',
+        stickerBadge: 'Rosa (7 y 8)',
+        dotClass: 'bg-pink-400',
+        detail: 'No circulan engomado Rosa, terminación 7 y 8 (Holograma 1 y 2) de 5:00 a 22:00 h.',
+      },
+      3: {
+        dayName: 'Miércoles',
+        stickerBadge: 'Rojo (3 y 4)',
+        dotClass: 'bg-red-500',
+        detail: 'No circulan engomado Rojo, terminación 3 y 4 (Holograma 1 y 2) de 5:00 a 22:00 h.',
+      },
+      4: {
+        dayName: 'Jueves',
+        stickerBadge: 'Verde (1 y 2)',
+        dotClass: 'bg-emerald-500',
+        detail: 'No circulan engomado Verde, terminación 1 y 2 (Holograma 1 y 2) de 5:00 a 22:00 h.',
+      },
+      5: {
+        dayName: 'Viernes',
+        stickerBadge: 'Azul (9 y 0)',
+        dotClass: 'bg-sky-500',
+        detail: 'No circulan engomado Azul, terminación 9 y 0 (Holograma 1 y 2) de 5:00 a 22:00 h.',
+      },
+    };
+
     const state = {
       plate: '',
       hologram: '0/00',
@@ -220,7 +270,7 @@
       },
     };
 
-    // --- Sincronización con IndexedDB para que sw.js lea los datos con la app cerrada ---
+    // --- Sincronización con IndexedDB para sw.js ---
     function openSwDb() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -377,7 +427,6 @@
           applicationServerKey: urlBase64ToUint8Array(keyData.publicKey),
         });
 
-        // Envía ÚNICAMENTE la suscripción push anónima (jamás la placa ni el holograma)
         const subRes = await fetch('/api/subscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -420,6 +469,48 @@
       const clean = String(plate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
       const digits = clean.match(/\d/g);
       return digits ? Number(digits[digits.length - 1]) : null;
+    }
+
+    // Regla pura de operación ordinaria para cualquier fecha en CDMX/Edomex
+    function getOrdinaryDayRule(isoDate) {
+      const dow = getDowFromIso(isoDate);
+
+      if (WEEKDAY_ORDINARY_CATALOG[dow]) {
+        return WEEKDAY_ORDINARY_CATALOG[dow];
+      }
+
+      if (dow === 6) {
+        const weekOfMonth = Math.ceil(getDayOfMonthFromIso(isoDate) / 7);
+        if (weekOfMonth === 1 || weekOfMonth === 3) {
+          return {
+            dayName: 'Sábado',
+            stickerBadge: `${weekOfMonth}° Sábado (Impares)`,
+            dotClass: 'bg-purple-400',
+            detail: 'Sabatino: no circulan Holograma 1 terminación impar (1, 3, 5, 7, 9) y todos los Holograma 2 (5:00 a 22:00 h).',
+          };
+        }
+        if (weekOfMonth === 2 || weekOfMonth === 4) {
+          return {
+            dayName: 'Sábado',
+            stickerBadge: `${weekOfMonth}° Sábado (Pares)`,
+            dotClass: 'bg-purple-400',
+            detail: 'Sabatino: no circulan Holograma 1 terminación par (0, 2, 4, 6, 8) y todos los Holograma 2 (5:00 a 22:00 h).',
+          };
+        }
+        return {
+          dayName: 'Sábado',
+          stickerBadge: '5° Sábado del mes',
+          dotClass: 'bg-slate-400',
+          detail: 'Sabatino: Holograma 1 sí circula; descansan únicamente Holograma 2 y placas foráneas (5:00 a 22:00 h).',
+        };
+      }
+
+      return {
+        dayName: 'Domingo',
+        stickerBadge: 'Libre circulación',
+        dotClass: 'bg-emerald-400',
+        detail: 'Los domingos no aplica el programa Hoy No Circula; todos los vehículos circulan sin restricción ordinaria.',
+      };
     }
 
     function normalizeCameResponse(raw) {
@@ -644,6 +735,7 @@
       const effectiveTodayRule = todayRule || (isSuspendedToday ? { activa: false, suspendida: true } : null);
       const todayEval = evaluateForDate(todayIso, lastDigit, state.hologram, effectiveTodayRule);
 
+      // Ficha de engomado del vehículo del usuario
       const stickerSwatch = document.getElementById('stickerSwatch');
       const stickerLabel = document.getElementById('stickerLabel');
       const plateSummary = document.getElementById('plateSummary');
@@ -659,6 +751,18 @@
         plateSummary.textContent = '—';
       }
 
+      // Bloque de operación ordinaria del día
+      const ordinaryToday = getOrdinaryDayRule(todayIso);
+      document.getElementById('ordinaryDayHeader').textContent =
+        `Operación ordinaria (${ordinaryToday.dayName})`;
+      document.getElementById('ordinaryStickerDot').className =
+        `h-2.5 w-2.5 rounded-full shrink-0 ${ordinaryToday.dotClass}`;
+      document.getElementById('ordinaryStickerTitle').textContent = ordinaryToday.stickerBadge;
+      document.getElementById('ordinaryRuleDetail').textContent = todayRule?.activa
+        ? `${ordinaryToday.detail} (Hoy se suman restricciones extraordinarias por contingencia).`
+        : ordinaryToday.detail;
+
+      // Tarjeta principal de dictamen
       const card = document.getElementById('statusCard');
       const icon = document.getElementById('statusIcon');
       const eyebrow = document.getElementById('statusEyebrow');
@@ -699,6 +803,7 @@
         reason.textContent = todayEval.reason;
       }
 
+      // Aviso preventivo de MAÑANA
       const tomorrowBanner = document.getElementById('tomorrowBanner');
       const tomorrowTitle = document.getElementById('tomorrowTitle');
       const tomorrowReason = document.getElementById('tomorrowReason');
@@ -721,6 +826,7 @@
         tomorrowBanner.classList.add('hidden');
       }
 
+      // Panel Monitor CAMe
       const badge = document.getElementById('cameBadge');
       const dot = document.getElementById('cameDot');
       const badgeText = document.getElementById('cameBadgeText');
@@ -783,7 +889,6 @@
         return;
       }
 
-      // 2. Notificación cuando se ACTIVA una contingencia que restringe el vehículo
       const checks = [
         { iso: todayIso, label: 'HOY', rule: todayRule },
         { iso: tomorrowIso, label: 'MAÑANA', rule: tomorrowRule },
@@ -808,29 +913,6 @@
       btn.disabled = true;
       btn.textContent = 'Consultando CAMe...';
       try {
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('test') === 'suspension') {
-          const todayIso = getCdmxIsoDate(0);
-          state.came = normalizeCameResponse({
-            ok: true,
-            contingenciaActiva: false,
-            suspendidaHoy: true,
-            suspensionId: `${todayIso}_suspendida_prueba_${Date.now()}`,
-            fase: 'Suspendida',
-            hoyIso: todayIso,
-            mananaIso: getCdmxIsoDate(1),
-            restriccionesPorFecha: {
-              [todayIso]: { activa: false, suspendida: true, suspensionId: `${todayIso}_suspendida_prueba` },
-            },
-            mensaje:
-              'Contingencia Ambiental suspendida por la CAMe. Se reanuda la operación ordinaria del programa Hoy No Circula.',
-            verificadoEn: new Date().toISOString(),
-          });
-          renderUI();
-          evaluateAndNotifyEvents();
-          return;
-        }
-
         const res = await fetch('/api/came', { cache: 'no-store' });
         const raw = await res.json();
         state.came = normalizeCameResponse(raw);
