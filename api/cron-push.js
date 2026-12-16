@@ -3,10 +3,12 @@ import crypto from 'node:crypto';
 import webpush from 'web-push';
 import { fetchOfficialCameStatus } from '../lib/came-service.js';
 import {
-  getAllPushSubscriptions,
+  getAllPushRecords,
   removePushSubscriptionByEndpoint,
   getLastBroadcastEventId,
   setLastBroadcastEventId,
+  getLastDailySlotId,
+  setLastDailySlotId,
 } from '../lib/push-store.js';
 
 function sanitizeEnvValue(val) {
@@ -30,6 +32,49 @@ function isAuthorized(req) {
   if (authHeader.length !== expected.length) return false;
 
   return crypto.timingSafeEqual(Buffer.from(authHeader), Buffer.from(expected));
+}
+
+function getCdmxHour() {
+  const hourStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Mexico_City',
+    hour: '2-digit',
+    hour12: false,
+  }).format(new Date());
+  return Number(hourStr);
+}
+
+function resolveDailyOrdinarySlot(hoyIso) {
+  const hour = getCdmxHour();
+  // Ventana matutina (6:00 a 8:59 AM CDMX): alerta descanso de HOY
+  if (hour >= 6 && hour <= 8) {
+    return { slot: 'am', slotId: `ordinary_am_${hoyIso}` };
+  }
+  // Ventana nocturna (8:00 a 10:59 PM CDMX): alerta descanso de MAÑANA
+  if (hour >= 20 && hour <= 22) {
+    return { slot: 'pm', slotId: `ordinary_pm_${hoyIso}` };
+  }
+  return null;
+}
+
+async function broadcastToRecords(records, payloadString) {
+  let sent = 0;
+  let removed = 0;
+
+  await Promise.allSettled(
+    records.map(async (record) => {
+      try {
+        await webpush.sendNotification(record.subscription, payloadString, { TTL: 3600 });
+        sent += 1;
+      } catch (err) {
+        if (err && (err.statusCode === 404 || err.statusCode === 410)) {
+          await removePushSubscriptionByEndpoint(record.subscription.endpoint);
+          removed += 1;
+        }
+      }
+    })
+  );
+
+  return { sent, removed };
 }
 
 export default async function handler(req, res) {
@@ -62,62 +107,102 @@ export default async function handler(req, res) {
 
     const parsedUrl = new URL(req.url || '/api/cron-push', 'https://localhost');
     const forceTest = parsedUrl.searchParams.get('force') === '1';
+    const forceOrdinary = parsedUrl.searchParams.get('ordinary') === '1';
 
     const status = await fetchOfficialCameStatus();
-    const lastEventId = await getLastBroadcastEventId();
+    const records = await getAllPushRecords();
 
-    if (!forceTest && (status.eventId === 'normal' || status.eventId === lastEventId)) {
+    // 1. Modo de prueba forzada (?force=1)
+    if (forceTest) {
+      const testPayload = JSON.stringify({
+        type: 'CAME_UPDATE',
+        isTest: true,
+        eventId: `test_${Date.now()}`,
+        hoyIso: status.hoyIso,
+        mananaIso: status.mananaIso,
+        restriccionesPorFecha: status.restriccionesPorFecha,
+      });
+      const result = await broadcastToRecords(records, testPayload);
       return res.status(200).json({
         ok: true,
-        sent: 0,
-        skipped: true,
-        reason: status.eventId === 'normal' ? 'Operación ordinaria' : 'Evento ya notificado previamente',
-        eventId: status.eventId,
+        mode: 'force_test',
+        totalSubscribers: records.length,
+        ...result,
       });
     }
 
-    const subscriptions = await getAllPushSubscriptions();
-    const pushPayload = JSON.stringify({
-      type: 'CAME_UPDATE',
-      isTest: forceTest,
-      eventId: forceTest ? `test_${Date.now()}` : status.eventId,
-      contingenciaActiva: status.contingenciaActiva,
-      suspendidaHoy: status.suspendidaHoy,
-      fase: status.fase,
-      hoyIso: status.hoyIso,
-      mananaIso: status.mananaIso,
-      restriccionesPorFecha: status.restriccionesPorFecha,
-      mensaje: status.mensaje,
-    });
+    // 2. Prioridad 1: Cambio de estado extraordinario en la CAMe (Activación o Suspensión)
+    const lastEventId = await getLastBroadcastEventId();
+    if (status.eventId !== 'normal' && status.eventId !== lastEventId) {
+      const camePayload = JSON.stringify({
+        type: 'CAME_UPDATE',
+        isTest: false,
+        eventId: status.eventId,
+        contingenciaActiva: status.contingenciaActiva,
+        suspendidaHoy: status.suspendidaHoy,
+        fase: status.fase,
+        hoyIso: status.hoyIso,
+        mananaIso: status.mananaIso,
+        restriccionesPorFecha: status.restriccionesPorFecha,
+        mensaje: status.mensaje,
+      });
 
-    let sent = 0;
-    let removed = 0;
-
-    await Promise.allSettled(
-      subscriptions.map(async (sub) => {
-        try {
-          await webpush.sendNotification(sub, pushPayload, { TTL: 3600 });
-          sent += 1;
-        } catch (err) {
-          if (err && (err.statusCode === 404 || err.statusCode === 410)) {
-            await removePushSubscriptionByEndpoint(sub.endpoint);
-            removed += 1;
-          }
-        }
-      })
-    );
-
-    if (!forceTest && status.eventId !== 'normal') {
+      const result = await broadcastToRecords(records, camePayload);
       await setLastBroadcastEventId(status.eventId);
+
+      return res.status(200).json({
+        ok: true,
+        mode: 'came_event',
+        eventId: status.eventId,
+        totalSubscribers: records.length,
+        ...result,
+      });
+    }
+
+    // 3. Prioridad 2: Pulso diario para descansos ordinarios (solo suscriptores con includeOrdinary)
+    const dailyWindow = forceOrdinary
+      ? { slot: 'am', slotId: `ordinary_test_${Date.now()}` }
+      : resolveDailyOrdinarySlot(status.hoyIso);
+    const lastDailySlotId = await getLastDailySlotId();
+
+    if (dailyWindow && (forceOrdinary || dailyWindow.slotId !== lastDailySlotId)) {
+      const ordinarySubscribers = records.filter((r) => r.includeOrdinary);
+      if (ordinarySubscribers.length > 0) {
+        const ordinaryPayload = JSON.stringify({
+          type: 'ORDINARY_CHECK',
+          slot: dailyWindow.slot,
+          slotId: dailyWindow.slotId,
+          hoyIso: status.hoyIso,
+          mananaIso: status.mananaIso,
+          restriccionesPorFecha: status.restriccionesPorFecha,
+        });
+
+        const result = await broadcastToRecords(ordinarySubscribers, ordinaryPayload);
+        if (!forceOrdinary) {
+          await setLastDailySlotId(dailyWindow.slotId);
+        }
+
+        return res.status(200).json({
+          ok: true,
+          mode: 'ordinary_daily',
+          slot: dailyWindow.slot,
+          slotId: dailyWindow.slotId,
+          ordinarySubscribers: ordinarySubscribers.length,
+          ...result,
+        });
+      }
+
+      if (!forceOrdinary) {
+        await setLastDailySlotId(dailyWindow.slotId);
+      }
     }
 
     return res.status(200).json({
       ok: true,
-      isTest: forceTest,
+      sent: 0,
+      skipped: true,
+      reason: 'Sin cambios en CAMe ni ventana ordinaria pendiente',
       eventId: status.eventId,
-      totalSubscribers: subscriptions.length,
-      sent,
-      removed,
     });
   } catch (err) {
     return res.status(500).json({
