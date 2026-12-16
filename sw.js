@@ -101,7 +101,6 @@ function evaluateVehicleForDate(isoDate, lastDigit, hologram, rule) {
     }
   }
 
-  // Reglas ordinarias (para validar si tras una suspensión aplica descanso semanal normal)
   if (['0', '00', '0/00'].includes(hol) || dow === 0) return { canCirculate: true };
   if (dow === 6) {
     if (hol === '2') return { canCirculate: false };
@@ -131,6 +130,19 @@ self.addEventListener('push', (event) => {
 
       const vehicle = await readIdb('vehicle');
       if (!vehicle || !vehicle.plate) return;
+
+      // Modo de prueba forzada (?force=1)
+      if (payload.isTest) {
+        await self.registration.showNotification(
+          `🔔 [PRUEBA] Alertas activas (${vehicle.plate})`,
+          {
+            body: `Conexión push verificada con la app cerrada. Tu placa ${vehicle.plate} (Hol. ${vehicle.hologram}) está protegida.`,
+            tag: `test_${Date.now()}`,
+            renotify: true,
+          }
+        );
+        return;
+      }
 
       const lastDigit = extractLastDigit(vehicle.plate);
       if (lastDigit === null) return;
