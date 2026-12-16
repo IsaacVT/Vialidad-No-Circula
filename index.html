@@ -128,7 +128,7 @@
       </div>
     </section>
 
-    <!-- Monitor CAMe y Alertas con App Cerrada -->
+    <!-- Monitor CAMe y Alertas incluso con App Cerrada -->
     <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
       <div class="flex items-center justify-between">
         <div>
@@ -179,7 +179,7 @@
           type="button"
           class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] transition py-2.5 text-sm font-semibold text-white shadow"
         >
-          🔔 Activar alertas con la app cerrada
+          🔔 Activar alertas
         </button>
       </div>
 
@@ -201,7 +201,7 @@
         📲 Instalar en mi celular como App
       </summary>
       <div class="mt-3 space-y-2 text-slate-400 leading-relaxed">
-        <p><strong class="text-slate-200">iPhone (Safari):</strong> Toca <em>Compartir</em> (cuadro con flecha hacia arriba) y selecciona <em>Agregar a pantalla de inicio</em>. Ábrela desde el ícono nuevo para activar las alertas con la app cerrada.</p>
+        <p><strong class="text-slate-200">iPhone (Safari):</strong> Toca <em>Compartir</em> (cuadro con flecha hacia arriba) y selecciona <em>Agregar a pantalla de inicio</em>. Ábrela desde el ícono nuevo para activar las alertas incluso con la app cerrada.</p>
         <p><strong class="text-slate-200">Android (Chrome):</strong> Toca el menú de tres puntos (⋮) y selecciona <em>Instalar aplicación</em> o <em>Agregar a pantalla principal</em>.</p>
       </div>
     </details>
@@ -400,7 +400,7 @@
         btn.textContent = '📲 Instala la app en inicio para activar alertas';
         btn.className = 'w-full rounded-xl bg-amber-600/90 py-2.5 text-sm font-semibold text-white';
         hint.textContent =
-          'En iPhone: toca Compartir → "Agregar a pantalla de inicio" y abre la app desde tu pantalla para activar alertas con la app cerrada.';
+          'En iPhone: toca Compartir → "Agregar a pantalla de inicio" y abre la app desde tu pantalla para activar alertas incluso con la app cerrada.';
         return;
       }
       if (mode === 'unsupported') {
@@ -410,7 +410,7 @@
         return;
       }
       if (mode === 'subscribed') {
-        btn.textContent = '✅ Alertas con app cerrada ACTIVAS (Tocar para pausar)';
+        btn.textContent = '✅ Alertas ACTIVAS (Tocar para pausar)';
         btn.className =
           'w-full rounded-xl bg-emerald-700/80 hover:bg-emerald-700 border border-emerald-500/50 transition py-2.5 text-sm font-semibold text-white';
         hint.textContent =
@@ -418,7 +418,7 @@
           'Recibirás notificaciones push aunque cierres la app. Tu placa nunca sale de este dispositivo.';
         return;
       }
-      btn.textContent = '🔔 Activar alertas con la app cerrada';
+      btn.textContent = '🔔 Activar alertas';
       btn.className =
         'w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] transition py-2.5 text-sm font-semibold text-white shadow';
       hint.textContent =
