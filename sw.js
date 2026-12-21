@@ -1,5 +1,13 @@
 // sw.js
-// Service Worker: evaluación privada de restricciones en segundo plano (sin compartir datos)
+// Service Worker: caché estática offline + evaluación privada en segundo plano
+
+const CACHE_VERSION = 'hnc-static-v3';
+const STATIC_ASSETS = [
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/icons/icon-512.png',
+];
 
 const DB_NAME = 'hnc_sw_db';
 const DB_VERSION = 1;
@@ -13,12 +21,91 @@ const ORDINARY_BY_DOW = {
   5: [9, 0],
 };
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_VERSION)
+      .then(async (cache) => {
+        await Promise.allSettled(
+          STATIC_ASSETS.map(async (assetUrl) => {
+            const response = await fetch(assetUrl, { cache: 'reload' });
+            if (response.ok && response.type === 'basic') {
+              await cache.put(assetUrl, response);
+            }
+          })
+        );
+      })
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_VERSION)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  // Defensa de alcance: solo recursos propios; nunca interceptar ni cachear /api/*
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+
+  // Documento principal: Network-First con respaldo offline en caché
+  if (request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put('/index.html', copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = (await caches.match('/index.html')) || (await caches.match('/'));
+          return (
+            cached ||
+            new Response(
+              'Sin conexión. Abre la aplicación con internet al menos una vez para habilitar el modo local.',
+              {
+                status: 503,
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+              }
+            )
+          );
+        })
+    );
+    return;
+  }
+
+  // Activos estáticos de la allowlist (manifiesto e ícono): Cache-First
+  if (STATIC_ASSETS.includes(url.pathname)) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        });
+      })
+    );
+  }
 });
 
 function openDb() {
@@ -120,7 +207,6 @@ function evaluateVehicleForDate(isoDate, lastDigit, hologram, rule) {
     }
   }
 
-  // Reglas ordinarias (entre semana y sabatino)
   if (['0', '00', '0/00'].includes(hol) || dow === 0) {
     return { canCirculate: true, reason: '' };
   }
@@ -156,6 +242,16 @@ function evaluateVehicleForDate(isoDate, lastDigit, hologram, rule) {
   };
 }
 
+function showBrandNotification(title, body, tag) {
+  return self.registration.showNotification(title, {
+    body,
+    tag,
+    renotify: true,
+    icon: '/icons/icon-512.png',
+    badge: '/icons/icon-512.png',
+  });
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
@@ -171,15 +267,11 @@ self.addEventListener('push', (event) => {
       const vehicle = await readIdb('vehicle');
       if (!vehicle || !vehicle.plate) return;
 
-      // 1. Modo de prueba forzada (?force=1)
       if (payload.isTest) {
-        await self.registration.showNotification(
-          `🔔 [PRUEBA] Alertas activas (${vehicle.plate})`,
-          {
-            body: `Conexión push verificada con la app cerrada. Placa ${vehicle.plate} (Hol. ${vehicle.hologram}) • Recordatorio ordinario: ${vehicle.notifyOrdinary ? 'Activado' : 'Desactivado'}.`,
-            tag: `test_${Date.now()}`,
-            renotify: true,
-          }
+        await showBrandNotification(
+          `[PRUEBA] Alertas activas (${vehicle.plate})`,
+          `Conexión push verificada con la app cerrada. Placa ${vehicle.plate} (Hol. ${vehicle.hologram}) • Recordatorio ordinario: ${vehicle.notifyOrdinary ? 'Activado' : 'Desactivado'}.`,
+          `test_${Date.now()}`
         );
         return;
       }
@@ -191,7 +283,6 @@ self.addEventListener('push', (event) => {
       const todayRule = byDate[payload.hoyIso] || null;
       const tomorrowRule = byDate[payload.mananaIso] || null;
 
-      // 2. Pulso diario de verificación ordinaria (si el usuario activó el interruptor)
       if (payload.type === 'ORDINARY_CHECK') {
         if (!vehicle.notifyOrdinary) return;
 
@@ -212,19 +303,15 @@ self.addEventListener('push', (event) => {
 
         if (!evalResult.canCirculate) {
           await writeIdb('lastPushKey', dedupKey);
-          await self.registration.showNotification(
-            `📅 ${targetLabel} NO CIRCULAS (${vehicle.plate})`,
-            {
-              body: evalResult.reason,
-              tag: dedupKey,
-              renotify: true,
-            }
+          await showBrandNotification(
+            `${targetLabel} NO CIRCULAS (${vehicle.plate})`,
+            evalResult.reason,
+            dedupKey
           );
         }
         return;
       }
 
-      // 3. Eventos extraordinarios de la CAMe (Activación o Suspensión)
       const dedupKey = `${payload.eventId}_${vehicle.plate}_${vehicle.hologram}`;
       const lastNotified = await readIdb('lastPushKey');
       if (lastNotified === dedupKey) return;
@@ -242,8 +329,8 @@ self.addEventListener('push', (event) => {
         );
         await writeIdb('lastPushKey', dedupKey);
         notificationTitle = ordinaryStatus.canCirculate
-          ? `✅ Contingencia suspendida: YA CIRCULAS (${vehicle.plate})`
-          : `ℹ️ Contingencia suspendida (${vehicle.plate})`;
+          ? `Contingencia suspendida: YA CIRCULAS (${vehicle.plate})`
+          : `Contingencia suspendida (${vehicle.plate})`;
         notificationBody = ordinaryStatus.canCirculate
           ? 'La CAMe levantó la contingencia ambiental. Se reanuda la circulación ordinaria y tu vehículo sí circula.'
           : 'La CAMe levantó la contingencia, pero hoy aplica tu descanso semanal ordinario.';
@@ -258,7 +345,7 @@ self.addEventListener('push', (event) => {
           const res = evaluateVehicleForDate(item.iso, lastDigit, vehicle.hologram, item.rule);
           if (!res.canCirculate) {
             await writeIdb('lastPushKey', dedupKey);
-            notificationTitle = `⚠️ ${item.label} NO CIRCULAS (${vehicle.plate})`;
+            notificationTitle = `${item.label} NO CIRCULAS (${vehicle.plate})`;
             notificationBody = res.reason;
             break;
           }
@@ -266,11 +353,7 @@ self.addEventListener('push', (event) => {
       }
 
       if (notificationTitle) {
-        await self.registration.showNotification(notificationTitle, {
-          body: notificationBody,
-          tag: dedupKey,
-          renotify: true,
-        });
+        await showBrandNotification(notificationTitle, notificationBody, dedupKey);
       }
     })()
   );
