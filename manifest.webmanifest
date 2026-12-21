@@ -1,0 +1,26 @@
+{
+  "name": "Alerta Hoy No Circula",
+  "short_name": "Hoy No Circula",
+  "description": "Consulta privada del calendario Hoy No Circula y contingencias ambientales CAMe en CDMX y Edomex.",
+  "lang": "es-MX",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
